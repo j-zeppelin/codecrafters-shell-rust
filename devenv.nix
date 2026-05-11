@@ -12,7 +12,11 @@
   packages = [pkgs.git pkgs.codecrafters-cli];
 
   # https://devenv.sh/languages/
-  languages.rust.enable = true;
+  languages.rust = {
+    enable = true;
+    channel = "beta";
+    version = "2026-05-02";
+  };
 
   # https://devenv.sh/processes/
   # processes.dev.exec = "${lib.getExe pkgs.watchexec} -n -- ls -la";
