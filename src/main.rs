@@ -8,11 +8,16 @@ fn main() {
 
     loop {
         print!("$ ");
-        let _ = io::stdout().flush();
+        io::stdout().flush().unwrap();
 
         let mut command = String::new();
         stdin.read_line(&mut command).expect("Failed to read input");
+        command = command.trim().to_string();
 
-        println!("{}: command not found", command.trim());
+        if command == "exit" {
+            break;
+        }
+
+        println!("{}: command not found", command);
     }
 }
