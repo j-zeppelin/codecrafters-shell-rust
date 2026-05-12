@@ -1,28 +1,77 @@
 #[allow(unused_imports)]
 use std::io::{self, Write};
+use std::{
+    io::{Error, stdin},
+    process::exit,
+};
+
+#[derive(Default)]
+struct Repl {
+    input: String,
+    output: String,
+}
+
+impl Repl {
+    fn read(&mut self) -> Result<(), Error> {
+        stdin().read_line(&mut self.input)?;
+
+        self.input = self.input.trim().to_string();
+        Ok(())
+    }
+
+    fn eval(&mut self) {
+        if self.input.is_empty() {
+            return;
+        }
+
+        if self.input == "exit" {
+            exit(0);
+        }
+
+        if self.input == "echo" {
+            self.output = self.input[5..].to_string();
+            return;
+        }
+
+        if self.input == "type" {
+            let args: Vec<&str> = self.input.split_whitespace().skip(1).collect();
+
+            self.output = if let Some(cmd) = args.get(0) {
+                match *cmd {
+                    "exit" | "echo" | "type" => format!("{cmd} is a shell builtin"),
+                    _ => format!("{}: not found", cmd),
+                }
+            } else {
+                "".to_string()
+            };
+
+            return;
+        }
+
+        self.output = format!("{}: command not found", self.input);
+    }
+
+    fn print(&self) {
+        if self.output.is_empty() {
+            return;
+        }
+
+        println!("{}", self.output);
+    }
+
+    fn run(&mut self) -> Result<(), Error> {
+        loop {
+            print!("$ ");
+            io::stdout().flush().unwrap();
+
+            self.read()?;
+            self.eval();
+            self.print();
+        }
+    }
+}
 
 fn main() {
-    io::stdout().flush().unwrap();
-
-    let stdin = io::stdin();
-
-    loop {
-        print!("$ ");
-        io::stdout().flush().unwrap();
-
-        let mut command = String::new();
-        stdin.read_line(&mut command).expect("Failed to read input");
-        command = command.trim().to_string();
-
-        if command.starts_with("echo ") {
-            println!("{}", &command[5..]);
-            continue;
-        }
-
-        if command == "exit" {
-            break;
-        }
-
-        println!("{}: command not found", command);
-    }
+    let mut repl = Repl::default();
+    let _ = repl.run();
 }
