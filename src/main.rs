@@ -13,6 +13,7 @@ struct Repl {
 
 impl Repl {
     fn read(&mut self) -> Result<(), Error> {
+        self.input.clear();
         stdin().read_line(&mut self.input)?;
 
         self.input = self.input.trim().to_string();
@@ -28,12 +29,12 @@ impl Repl {
             exit(0);
         }
 
-        if self.input == "echo" {
+        if self.input.starts_with("echo") {
             self.output = self.input[5..].to_string();
             return;
         }
 
-        if self.input == "type" {
+        if self.input.starts_with("type") {
             let args: Vec<&str> = self.input.split_whitespace().skip(1).collect();
 
             self.output = if let Some(cmd) = args.get(0) {
