@@ -2,8 +2,13 @@
 use std::io::{self, Write};
 use std::{
     io::{Error, stdin},
+    path::{Path, PathBuf},
     process::exit,
 };
+
+use crate::path::find_in_path;
+
+mod path;
 
 #[derive(Default)]
 struct Repl {
@@ -40,7 +45,13 @@ impl Repl {
             self.output = if let Some(cmd) = args.get(0) {
                 match *cmd {
                     "exit" | "echo" | "type" => format!("{cmd} is a shell builtin"),
-                    _ => format!("{}: not found", cmd),
+                    _ => {
+                        if let Some(path) = find_in_path(*cmd) {
+                            format!("{cmd} is {}", path.display())
+                        } else {
+                            format!("{cmd}: not found")
+                        }
+                    }
                 }
             } else {
                 "".to_string()

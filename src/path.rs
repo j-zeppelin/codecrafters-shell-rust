@@ -1,0 +1,35 @@
+use std::{env, os::unix::fs::PermissionsExt, path::PathBuf};
+
+pub fn find_in_path(cmd: &str) -> Option<PathBuf> {
+    let os_path = env::var_os("PATH")?;
+    let paths = env::split_paths(&os_path);
+
+    for path in paths {
+        let full_path = path.join(cmd);
+
+        if is_executable(&full_path) {
+            return Some(full_path);
+        }
+    }
+
+    None
+}
+
+#[cfg(unix)]
+fn is_executable(path: &PathBuf) -> bool {
+    match path.metadata() {
+        Ok(m) => m.is_file() && (m.permissions().mode() & 0o111 != 0),
+        Err(_) => false,
+    }
+}
+
+#[cfg(windows)]
+fn is_executable(path: PathBuf) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .map(|ext| {
+            let lower = ext.to_lowercase();
+            lower == "exe" || lower == "bat" || lower == "cmd" || lower == "com"
+        })
+        .unwrap_or(false)
+}
