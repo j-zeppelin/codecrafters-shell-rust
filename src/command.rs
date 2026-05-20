@@ -1,4 +1,10 @@
-use std::{fmt::Display, path::PathBuf, process};
+use std::{
+    fmt::Display,
+    path::{Path, PathBuf},
+    process,
+};
+
+use crate::path::find_in_path;
 
 enum BuiltIn {
     Echo,
@@ -35,6 +41,7 @@ impl TryFrom<&str> for BuiltIn {
 pub struct Command {
     pub name: String,
     pub args: Vec<String>,
+    pub path: Option<PathBuf>,
     builtin: Option<BuiltIn>,
 }
 
@@ -48,11 +55,13 @@ impl From<&str> for Command {
 
         let name = parts[0];
         let builtin = BuiltIn::try_from(name).ok();
+        let path = find_in_path(name);
         let args = parts[1..].iter().copied().map(String::from).collect();
 
         Self {
             name: parts[0].to_string(),
             args,
+            path,
             builtin,
         }
     }
@@ -66,6 +75,7 @@ impl Command {
             name,
             args,
             builtin,
+            ..
         } = &self;
 
         if let Some(builtin) = builtin {
@@ -87,7 +97,7 @@ impl Command {
                 process::exit(0);
             }
             BuiltIn::Type => {
-                let Command { name, args, .. } = &self;
+                let Command { path, args, .. } = &self;
 
                 if args.is_empty() {
                     return;
@@ -96,6 +106,8 @@ impl Command {
                 for arg in args {
                     if BuiltIn::try_from(arg.as_str()).is_ok() {
                         println!("{} is a shell builtin", arg);
+                    } else if let Some(path) = path {
+                        println!("{} is {}", arg, path.display())
                     } else {
                         println!("{}: not found", arg)
                     }
