@@ -4,6 +4,7 @@ use std::io::{self, Write};
 
 use crate::command::Command;
 
+mod builtin;
 mod command;
 mod path;
 
@@ -19,10 +20,14 @@ fn main() {
 
         input = input.trim().to_string();
 
-        let command = Command::from(input.as_str());
+        if input.is_empty() {
+            continue;
+        }
 
-        if let Err(err) = command.run() {
-            println!("{err}")
+        if let Ok(command) = Command::try_from(input.as_str())
+            && let Err(err) = command.run()
+        {
+            println!("{err}");
         }
     }
 }

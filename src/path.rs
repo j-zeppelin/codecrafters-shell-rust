@@ -1,3 +1,5 @@
+#[cfg(unix)]
+use std::path::Path;
 use std::{env, os::unix::fs::PermissionsExt, path::PathBuf};
 
 pub fn find_in_path(cmd: &str) -> Option<PathBuf> {
@@ -16,7 +18,7 @@ pub fn find_in_path(cmd: &str) -> Option<PathBuf> {
 }
 
 #[cfg(unix)]
-fn is_executable(path: &PathBuf) -> bool {
+fn is_executable(path: &Path) -> bool {
     match path.metadata() {
         Ok(m) => m.is_file() && (m.permissions().mode() & 0o111 != 0),
         Err(_) => false,
