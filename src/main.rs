@@ -22,7 +22,7 @@ fn main() {
         let command = Command::from(input.as_str());
 
         if let Err(err) = command.run() {
-            println!("Err: {err}")
+            println!("{err}")
         }
     }
 }

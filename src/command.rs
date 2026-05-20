@@ -75,12 +75,17 @@ impl Command {
             name,
             args,
             builtin,
+            path,
             ..
         } = &self;
 
         if let Some(builtin) = builtin {
             self.run_builtin(builtin);
             return Ok(());
+        }
+
+        if path.is_none() {
+            return Err(anyhow::anyhow!("{}: command not found", name));
         }
 
         std::process::Command::new(name).args(args).status()?;
@@ -97,7 +102,7 @@ impl Command {
                 process::exit(0);
             }
             BuiltIn::Type => {
-                let Command { path, args, .. } = &self;
+                let Command { args, .. } = &self;
 
                 if args.is_empty() {
                     return;
@@ -106,7 +111,7 @@ impl Command {
                 for arg in args {
                     if BuiltIn::try_from(arg.as_str()).is_ok() {
                         println!("{} is a shell builtin", arg);
-                    } else if let Some(path) = path {
+                    } else if let Some(path) = find_in_path(arg) {
                         println!("{} is {}", arg, path.display())
                     } else {
                         println!("{}: not found", arg)
