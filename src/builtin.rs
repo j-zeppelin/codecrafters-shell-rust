@@ -1,4 +1,4 @@
-use std::{env, fmt::Display, process};
+use std::{env, process};
 
 use crate::{command::Command, path::find_in_path};
 
@@ -7,19 +7,7 @@ pub enum BuiltIn {
     Exit,
     Type,
     Pwd,
-}
-
-impl Display for BuiltIn {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let output = match self {
-            BuiltIn::Echo => "echo",
-            BuiltIn::Exit => "exit",
-            BuiltIn::Type => "type",
-            BuiltIn::Pwd => "pwd",
-        };
-
-        write!(f, "{output}")
-    }
+    Cd,
 }
 
 impl TryFrom<&str> for BuiltIn {
@@ -31,6 +19,7 @@ impl TryFrom<&str> for BuiltIn {
             "exit" => Ok(BuiltIn::Exit),
             "type" => Ok(BuiltIn::Type),
             "pwd" => Ok(BuiltIn::Pwd),
+            "cd" => Ok(BuiltIn::Cd),
             _ => Err(format!("not a builtin: {value}")),
         }
     }
@@ -70,6 +59,7 @@ impl BuiltIn {
 
                 println!("{}", output);
             }
+            BuiltIn::Cd => todo!(),
         }
     }
 }
