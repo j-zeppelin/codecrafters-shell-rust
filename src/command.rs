@@ -10,22 +10,34 @@ pub struct Command {
     built_in: Option<BuiltIn>,
 }
 
+fn parse_args(input: &str) -> Vec<&str> {
+    let mut args = Vec::new();
+    let mut chars = input.chars();
+
+    for (i, c) in chars.enumerate() {
+        if c == '\'' {
+            chars.take(i).product
+        }
+    }
+    args
+}
+
 impl TryFrom<&str> for Command {
     type Error = String;
 
     fn try_from(value: &str) -> Result<Self, String> {
-        let parts: Vec<_> = value.split(' ').collect();
-        if parts.is_empty() {
-            return Err("command is empty".to_string());
-        }
+        let parts: Vec<_> = parse_args(value);
 
-        let name = parts[0];
-        let built_in = BuiltIn::try_from(name).ok();
+        let Some(name) = parts.get(0) else {
+            return Err("command is empty".to_string());
+        };
+
+        let built_in = BuiltIn::try_from(*name).ok();
         let path = find_in_path(name);
         let args = parts[1..].iter().copied().map(String::from).collect();
 
         Ok(Self {
-            name: parts[0].to_string(),
+            name: name.to_string(),
             args,
             path,
             built_in,

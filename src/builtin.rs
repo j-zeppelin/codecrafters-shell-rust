@@ -76,7 +76,7 @@ impl BuiltIn {
                     return Err(anyhow!("cd: {}: No such file or directory", path.display()));
                 }
 
-                env::set_current_dir(&path)?;
+                env::set_current_dir(path)?;
                 Ok(())
             }
         }
