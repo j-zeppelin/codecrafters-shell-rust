@@ -1,6 +1,7 @@
 use std::{env, path::Path, process};
 
 use crate::{command::Command, path::find_in_path};
+use anyhow::anyhow;
 
 pub enum BuiltIn {
     Echo,
@@ -26,11 +27,14 @@ impl TryFrom<&str> for BuiltIn {
 }
 
 impl BuiltIn {
-    pub fn run(&self, command: &Command) {
+    pub fn run(&self, command: &Command) -> anyhow::Result<()> {
+        use anyhow::Ok;
+
         match self {
             BuiltIn::Echo => {
                 let output = command.args.join(" ");
                 println!("{output}");
+                Ok(())
             }
             BuiltIn::Exit => {
                 process::exit(0);
@@ -39,7 +43,7 @@ impl BuiltIn {
                 let Command { args, .. } = command;
 
                 if args.is_empty() {
-                    return;
+                    return Err(anyhow!("type: expected 1 argument; got 0"));
                 }
 
                 for arg in args {
@@ -51,29 +55,29 @@ impl BuiltIn {
                         println!("{arg}: not found");
                     }
                 }
+                Ok(())
             }
             BuiltIn::Pwd => {
-                let output = env::current_dir()
-                    .map(|p| p.display().to_string())
-                    .unwrap_or_else(|e| e.to_string());
-
+                let output = env::current_dir().map(|p| p.display().to_string())?;
                 println!("{}", output);
+                Ok(())
             }
             BuiltIn::Cd => {
-                if command.args.is_empty() {
-                    todo!()
+                let home_path = env::var_os("HOME").ok_or_else(|| anyhow!("HOME not set"))?;
+
+                if command.args.is_empty() || command.args[0] == "~" {
+                    env::set_current_dir(&home_path)?;
+                    return Ok(());
                 }
 
                 let path = Path::new(&command.args[0]);
 
                 if !path.exists() {
-                    eprintln!("cd: {}: No such file or directory", path.display());
-                    return;
+                    return Err(anyhow!("cd: {}: No such file or directory", path.display()));
                 }
 
-                if let Err(err) = env::set_current_dir(&path) {
-                    eprintln!("{err}");
-                }
+                env::set_current_dir(&path)?;
+                Ok(())
             }
         }
     }

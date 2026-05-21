@@ -27,7 +27,7 @@ fn main() {
         if let Ok(command) = Command::try_from(input.as_str())
             && let Err(err) = command.run()
         {
-            println!("{err}");
+            eprintln!("{err}");
         }
     }
 }

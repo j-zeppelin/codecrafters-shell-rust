@@ -46,7 +46,7 @@ impl Command {
         } = &self;
 
         if let Some(built_in) = built_in {
-            built_in.run(self);
+            built_in.run(self)?;
             return Ok(());
         }
 
