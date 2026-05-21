@@ -10,46 +10,11 @@ pub struct Command {
     built_in: Option<BuiltIn>,
 }
 
-fn parse_args(input: &str) -> Vec<String> {
-    let mut args: Vec<String> = Vec::new();
-    let name = input.split_whitespace().next().unwrap_or_default();
-    args.push(name.to_string());
-
-    let chars = input.chars().skip(name.len() + 1);
-
-    let mut current_arg = String::new();
-    let mut is_inside_quote = false;
-
-    for c in chars {
-        if c == '\'' {
-            is_inside_quote = !is_inside_quote;
-            continue;
-        }
-
-        // collapse whitespaces
-        if c.is_whitespace() && !is_inside_quote {
-            if !current_arg.is_empty() {
-                args.push(current_arg.clone());
-                current_arg.clear();
-            }
-            continue;
-        }
-
-        current_arg.push(c);
-    }
-
-    if !current_arg.is_empty() {
-        args.push(current_arg);
-    }
-
-    args
-}
-
 impl TryFrom<&str> for Command {
     type Error = String;
 
     fn try_from(value: &str) -> Result<Self, String> {
-        let parts: Vec<_> = parse_args(value);
+        let parts: Vec<_> = Self::parse_args(value);
 
         let Some(name) = parts.first() else {
             return Err("command is empty".to_string());
@@ -91,5 +56,34 @@ impl Command {
 
         std::process::Command::new(name).args(args).status()?;
         Ok(())
+    }
+
+    fn parse_args(input: &str) -> Vec<String> {
+        let mut args: Vec<String> = Vec::new();
+        let mut current_arg = String::new();
+        let mut is_inside_quote = false;
+
+        for c in input.chars() {
+            if c == '\'' {
+                is_inside_quote = !is_inside_quote;
+                continue;
+            }
+
+            if c.is_whitespace() && !is_inside_quote {
+                if !current_arg.is_empty() {
+                    args.push(current_arg.clone());
+                    current_arg.clear();
+                }
+                continue;
+            }
+
+            current_arg.push(c);
+        }
+
+        if !current_arg.is_empty() {
+            args.push(current_arg);
+        }
+
+        args
     }
 }
