@@ -1,4 +1,4 @@
-use std::{env, process};
+use std::{env, path::Path, process};
 
 use crate::{command::Command, path::find_in_path};
 
@@ -59,7 +59,22 @@ impl BuiltIn {
 
                 println!("{}", output);
             }
-            BuiltIn::Cd => todo!(),
+            BuiltIn::Cd => {
+                if command.args.is_empty() {
+                    todo!()
+                }
+
+                let path = Path::new(&command.args[0]);
+
+                if !path.exists() {
+                    eprintln!("cd: {}: No such file or directory", path.display());
+                    return;
+                }
+
+                if let Err(err) = env::set_current_dir(&path) {
+                    eprintln!("{err}");
+                }
+            }
         }
     }
 }
