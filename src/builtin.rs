@@ -59,7 +59,7 @@ impl BuiltIn {
             }
             BuiltIn::Pwd => {
                 let output = env::current_dir().map(|p| p.display().to_string())?;
-                println!("{}", output);
+                println!("{output}");
                 Ok(())
             }
             BuiltIn::Cd => {
