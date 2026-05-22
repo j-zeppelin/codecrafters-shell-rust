@@ -1,4 +1,7 @@
+use std::fs::{self, File};
+use std::io::{self, Write};
 use std::path::PathBuf;
+use std::{mem, path::Path};
 
 use crate::{builtin::BuiltIn, path::find_in_path};
 
@@ -8,13 +11,14 @@ pub struct Command {
     pub args: Vec<String>,
     pub path: Option<PathBuf>,
     built_in: Option<BuiltIn>,
+    redirects: Vec<PathBuf>,
 }
 
 impl TryFrom<&str> for Command {
     type Error = String;
 
     fn try_from(value: &str) -> Result<Self, String> {
-        let parts: Vec<_> = Self::parse_args(value);
+        let (parts, redirect) = Self::parse_args(value);
 
         let Some(name) = parts.first() else {
             return Err("command is empty".to_string());
@@ -26,6 +30,7 @@ impl TryFrom<&str> for Command {
 
         Ok(Self {
             name: name.clone(),
+            redirects: redirect,
             args,
             path,
             built_in,
@@ -45,25 +50,42 @@ impl Command {
             ..
         } = &self;
 
-        if let Some(built_in) = built_in {
-            built_in.run(self)?;
+        let output: Vec<u8> = if let Some(built_in) = built_in {
+            built_in.run(self)?.unwrap_or_default().into_bytes()
+        } else {
+            if path.is_none() {
+                return Err(anyhow::anyhow!("{}: command not found", name));
+            }
+
+            let output = std::process::Command::new(name).args(args).output()?;
+            io::stderr().write_all(&output.stderr)?;
+            output.stdout
+        };
+
+        if self.redirects.is_empty() {
+            io::stdout().write_all(&output)?;
             return Ok(());
         }
 
-        if path.is_none() {
-            return Err(anyhow::anyhow!("{}: command not found", name));
+        let mut iter = self.redirects.iter().peekable();
+        while let Some(redirect) = iter.next() {
+            if iter.peek().is_none() {
+                fs::write(redirect, &output)?;
+                continue;
+            }
+            File::create(redirect)?;
         }
-
-        std::process::Command::new(name).args(args).status()?;
         Ok(())
     }
 
-    fn parse_args(input: &str) -> Vec<String> {
+    fn parse_args(input: &str) -> (Vec<String>, Vec<PathBuf>) {
         let mut args: Vec<String> = Vec::new();
         let mut current_arg = String::new();
         let mut inside_single_quote = false;
         let mut inside_double_quote = false;
         let mut escape_next = false;
+        let mut redirects: Vec<PathBuf> = vec![];
+        let mut redirect_next = false;
 
         for c in input.chars() {
             if escape_next {
@@ -89,8 +111,15 @@ impl Command {
 
             if c.is_whitespace() && !inside_single_quote && !inside_double_quote {
                 if !current_arg.is_empty() {
-                    args.push(current_arg.clone());
-                    current_arg.clear();
+                    if redirect_next {
+                        redirects.push(PathBuf::from(mem::take(&mut current_arg)));
+                        redirect_next = false;
+                    } else if current_arg == ">" || current_arg == "1>" {
+                        redirect_next = true;
+                        current_arg.clear();
+                    } else {
+                        args.push(mem::take(&mut current_arg));
+                    }
                 }
                 continue;
             }
@@ -99,9 +128,13 @@ impl Command {
         }
 
         if !current_arg.is_empty() {
-            args.push(current_arg);
+            if redirect_next {
+                redirects.push(PathBuf::from(current_arg));
+            } else {
+                args.push(current_arg);
+            }
         }
 
-        args
+        (args, redirects)
     }
 }

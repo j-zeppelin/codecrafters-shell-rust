@@ -27,14 +27,13 @@ impl TryFrom<&str> for BuiltIn {
 }
 
 impl BuiltIn {
-    pub fn run(&self, command: &Command) -> anyhow::Result<()> {
+    pub fn run(&self, command: &Command) -> anyhow::Result<Option<String>> {
         use anyhow::Ok;
 
         match self {
             BuiltIn::Echo => {
                 let output = command.args.join(" ");
-                println!("{output}");
-                Ok(())
+                Ok(Some(output))
             }
             BuiltIn::Exit => {
                 process::exit(0);
@@ -46,28 +45,29 @@ impl BuiltIn {
                     return Err(anyhow!("type: expected 1 argument; got 0"));
                 }
 
+                let mut result = Vec::new();
                 for arg in args {
-                    if BuiltIn::try_from(arg.as_str()).is_ok() {
-                        println!("{arg} is a shell builtin");
+                    let output = if BuiltIn::try_from(arg.as_str()).is_ok() {
+                        format!("{arg} is a shell builtin")
                     } else if let Some(path) = find_in_path(arg) {
-                        println!("{} is {}", arg, path.display());
+                        format!("{} is {}", arg, path.display())
                     } else {
-                        println!("{arg}: not found");
-                    }
+                        format!("{arg}: not found")
+                    };
+                    result.push(output);
                 }
-                Ok(())
+                Ok(Some(result.join("\n")))
             }
             BuiltIn::Pwd => {
                 let output = env::current_dir().map(|p| p.display().to_string())?;
-                println!("{output}");
-                Ok(())
+                Ok(Some(output))
             }
             BuiltIn::Cd => {
-                let home_path = env::var_os("HOME").ok_or_else(|| anyhow!("HOME not set"))?;
+                let home_path = env::home_dir().ok_or_else(|| anyhow!("HOME not set"))?;
 
                 if command.args.is_empty() || command.args[0] == "~" {
                     env::set_current_dir(&home_path)?;
-                    return Ok(());
+                    return Ok(None);
                 }
 
                 let path = Path::new(&command.args[0]);
@@ -77,7 +77,7 @@ impl BuiltIn {
                 }
 
                 env::set_current_dir(path)?;
-                Ok(())
+                Ok(None)
             }
         }
     }
