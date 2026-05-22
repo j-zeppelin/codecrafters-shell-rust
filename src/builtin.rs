@@ -33,7 +33,7 @@ impl BuiltIn {
         match self {
             BuiltIn::Echo => {
                 let output = command.args.join(" ");
-                Ok(Some(output))
+                Ok(Some(format!("{output}\n")))
             }
             BuiltIn::Exit => {
                 process::exit(0);
@@ -60,7 +60,7 @@ impl BuiltIn {
             }
             BuiltIn::Pwd => {
                 let output = env::current_dir().map(|p| p.display().to_string())?;
-                Ok(Some(output))
+                Ok(Some(format!("{output}\n")))
             }
             BuiltIn::Cd => {
                 let home_path = env::home_dir().ok_or_else(|| anyhow!("HOME not set"))?;
