@@ -63,8 +63,14 @@ impl Command {
         let mut current_arg = String::new();
         let mut inside_single_quote = false;
         let mut inside_double_quote = false;
+        let mut escape_next = false;
 
         for c in input.chars() {
+            if c == '\\' {
+                escape_next = true;
+                continue;
+            }
+
             if c == '\"' && !inside_single_quote {
                 inside_double_quote = !inside_double_quote;
                 continue;
@@ -75,11 +81,12 @@ impl Command {
                 continue;
             }
 
-            if c.is_whitespace() && !inside_single_quote && !inside_double_quote {
+            if (c.is_whitespace() && !inside_single_quote && !inside_double_quote) || escape_next {
                 if !current_arg.is_empty() {
                     args.push(current_arg.clone());
                     current_arg.clear();
                 }
+                escape_next = false;
                 continue;
             }
 
