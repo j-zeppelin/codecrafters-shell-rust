@@ -1,4 +1,4 @@
-use std::{env, path::Path, process};
+use std::{env, path::Path, process, result};
 
 use crate::{command::Command, path::find_in_path};
 use anyhow::anyhow;
@@ -56,7 +56,7 @@ impl BuiltIn {
                     };
                     result.push(output);
                 }
-                Ok(Some(result.join("\n")))
+                Ok(Some(format!("{}\n", result.join("\n"))))
             }
             BuiltIn::Pwd => {
                 let output = env::current_dir().map(|p| p.display().to_string())?;
