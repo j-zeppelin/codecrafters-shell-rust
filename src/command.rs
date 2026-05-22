@@ -72,7 +72,7 @@ impl Command {
                 continue;
             }
 
-            if c == '\\' {
+            if c == '\\' && !inside_single_quote {
                 escape_next = true;
                 continue;
             }
