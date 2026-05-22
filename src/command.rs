@@ -61,15 +61,21 @@ impl Command {
     fn parse_args(input: &str) -> Vec<String> {
         let mut args: Vec<String> = Vec::new();
         let mut current_arg = String::new();
-        let mut is_inside_quote = false;
+        let mut inside_single_quote = false;
+        let mut inside_double_quote = false;
 
         for c in input.chars() {
-            if c == '\'' {
-                is_inside_quote = !is_inside_quote;
+            if c == '\"' && !inside_single_quote {
+                inside_double_quote = !inside_double_quote;
                 continue;
             }
 
-            if c.is_whitespace() && !is_inside_quote {
+            if c == '\'' && !inside_double_quote {
+                inside_single_quote = !inside_single_quote;
+                continue;
+            }
+
+            if c.is_whitespace() && !inside_single_quote && !inside_double_quote {
                 if !current_arg.is_empty() {
                     args.push(current_arg.clone());
                     current_arg.clear();
