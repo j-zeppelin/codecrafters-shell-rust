@@ -66,6 +66,12 @@ impl Command {
         let mut escape_next = false;
 
         for c in input.chars() {
+            if escape_next {
+                current_arg.push(c);
+                escape_next = false;
+                continue;
+            }
+
             if c == '\\' {
                 escape_next = true;
                 continue;
@@ -81,12 +87,11 @@ impl Command {
                 continue;
             }
 
-            if (c.is_whitespace() && !inside_single_quote && !inside_double_quote) || escape_next {
+            if c.is_whitespace() && !inside_single_quote && !inside_double_quote {
                 if !current_arg.is_empty() {
                     args.push(current_arg.clone());
                     current_arg.clear();
                 }
-                escape_next = false;
                 continue;
             }
 
