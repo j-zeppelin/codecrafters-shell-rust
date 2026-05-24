@@ -1,6 +1,10 @@
-use std::{env, path::Path, process, result};
+use std::{
+    env,
+    path::Path,
+    process::{self, Output},
+};
 
-use crate::{command::Command, path::find_in_path};
+use crate::path::find_in_path;
 use anyhow::anyhow;
 
 #[derive(Default)]
@@ -10,16 +14,21 @@ pub struct BuiltInOutput {
 }
 
 impl BuiltInOutput {
-    fn new(stdout: String, stderr: String) -> Self {
-        Self { stdout, stderr }
-    }
-
     fn append_stdout(&mut self, to_append: &str) {
         self.stdout.push_str(format!("{to_append}\n").as_str());
     }
 
     fn append_stderr(&mut self, to_append: &str) {
         self.stderr.push_str(format!("{to_append}\n").as_str());
+    }
+}
+
+impl From<Output> for BuiltInOutput {
+    fn from(value: Output) -> Self {
+        Self {
+            stdout: String::from_utf8_lossy(&value.stdout).to_string(),
+            stderr: String::from_utf8_lossy(&value.stderr).to_string(),
+        }
     }
 }
 
@@ -78,10 +87,8 @@ impl BuiltIn {
                 output.append_stdout(&pwd);
             }
             BuiltIn::Cd => {
-                let home_path = env::home_dir().ok_or_else(|| anyhow!("HOME not set"))?;
-
-                if args.is_empty() || args[0] == "~" {
-                    env::set_current_dir(&home_path)?;
+                let path = if args.is_empty() || args[0] == "~" {
+                    env::home_dir().ok_or_else(|| anyhow!("HOME not set"))?
                 } else {
                     let path = Path::new(&args[0]);
 
@@ -89,8 +96,10 @@ impl BuiltIn {
                         return Err(anyhow!("cd: {}: No such file or directory", path.display()));
                     }
 
-                    env::set_current_dir(path)?;
-                }
+                    path.to_path_buf()
+                };
+
+                env::set_current_dir(path)?;
             }
         };
         Ok(output)

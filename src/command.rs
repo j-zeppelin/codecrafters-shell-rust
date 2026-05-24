@@ -3,7 +3,7 @@ use std::io::{self, Write};
 use std::mem;
 use std::path::PathBuf;
 
-use crate::command::builtin::BuiltIn;
+use crate::command::builtin::{BuiltIn, BuiltInOutput};
 use crate::command::redirect::{Redirect, RedirectTarget};
 use crate::path::find_in_path;
 
@@ -58,30 +58,14 @@ impl Command {
         if let Some(built_in) = built_in {
             let output = built_in.run(&self.args)?;
 
-            if !self.redirects.is_empty() {
-                let mut iter = self.redirects.iter().peekable();
-
-                while let Some(redirect) = iter.next() {
-                    let is_last = iter.peek().is_none();
-
-                    match (&redirect.target, is_last) {
-                        (RedirectTarget::Stdout, true) => {
-                            fs::write(&redirect.path, &output.stdout)?;
-                            io::stderr().write_all(&output.stderr.as_bytes())?;
-                        }
-                        (RedirectTarget::Stderr, true) => {
-                            fs::write(&redirect.path, &output.stderr)?;
-                            io::stdout().write_all(&output.stdout.as_bytes())?;
-                        }
-                        (_, false) => {
-                            File::create(&redirect.path)?;
-                        }
-                    }
-                }
-            } else {
+            if self.redirects.is_empty() {
                 io::stdout().write_all(&output.stdout.as_bytes())?;
                 io::stderr().write_all(&output.stderr.as_bytes())?;
+                return Ok(());
             }
+
+            self.handle_redirects(output)?;
+
             return Ok(());
         }
 
@@ -95,6 +79,13 @@ impl Command {
         }
 
         let output = std::process::Command::new(name).args(args).output()?;
+        self.handle_redirects(output)?;
+
+        Ok(())
+    }
+
+    fn handle_redirects<O: Into<BuiltInOutput>>(&self, output: O) -> anyhow::Result<()> {
+        let output: BuiltInOutput = output.into();
 
         let mut iter = self.redirects.iter().peekable();
         while let Some(redirect) = iter.next() {
@@ -103,18 +94,17 @@ impl Command {
             match (&redirect.target, is_last) {
                 (RedirectTarget::Stdout, true) => {
                     fs::write(&redirect.path, &output.stdout)?;
-                    io::stderr().write_all(&output.stderr)?;
+                    io::stderr().write_all(&output.stderr.as_bytes())?;
                 }
                 (RedirectTarget::Stderr, true) => {
                     fs::write(&redirect.path, &output.stderr)?;
-                    io::stdout().write_all(&output.stdout)?;
+                    io::stdout().write_all(&output.stdout.as_bytes())?;
                 }
                 (_, false) => {
                     File::create(&redirect.path)?;
                 }
             }
         }
-
         Ok(())
     }
 
