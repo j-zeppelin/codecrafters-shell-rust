@@ -1,36 +1,11 @@
 use std::{
     env,
     path::Path,
-    process::{self, Output},
+    process::{self},
 };
 
-use crate::path::find_in_path;
+use crate::{command::output::CommandOutput, path::find_in_path};
 use anyhow::anyhow;
-
-#[derive(Default)]
-pub struct BuiltInOutput {
-    pub stdout: String,
-    pub stderr: String,
-}
-
-impl BuiltInOutput {
-    fn append_stdout(&mut self, to_append: &str) {
-        self.stdout.push_str(format!("{to_append}\n").as_str());
-    }
-
-    fn append_stderr(&mut self, to_append: &str) {
-        self.stderr.push_str(format!("{to_append}\n").as_str());
-    }
-}
-
-impl From<Output> for BuiltInOutput {
-    fn from(value: Output) -> Self {
-        Self {
-            stdout: String::from_utf8_lossy(&value.stdout).to_string(),
-            stderr: String::from_utf8_lossy(&value.stderr).to_string(),
-        }
-    }
-}
 
 pub enum BuiltIn {
     Echo,
@@ -56,10 +31,10 @@ impl TryFrom<&str> for BuiltIn {
 }
 
 impl BuiltIn {
-    pub fn run(&self, args: &Vec<String>) -> anyhow::Result<BuiltInOutput> {
+    pub fn run(&self, args: &Vec<String>) -> anyhow::Result<CommandOutput> {
         use anyhow::Ok;
 
-        let mut output = BuiltInOutput::default();
+        let mut output = CommandOutput::default();
         match self {
             BuiltIn::Echo => {
                 output.append_stdout(&args.join(" "));

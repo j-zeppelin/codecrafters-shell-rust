@@ -3,11 +3,13 @@ use std::io::{self, Write};
 use std::mem;
 use std::path::PathBuf;
 
-use crate::command::builtin::{BuiltIn, BuiltInOutput};
+use crate::command::builtin::BuiltIn;
+use crate::command::output::CommandOutput;
 use crate::command::redirect::{Redirect, RedirectTarget};
 use crate::path::find_in_path;
 
 mod builtin;
+mod output;
 mod redirect;
 
 #[derive(Default)]
@@ -55,38 +57,33 @@ impl Command {
             ..
         } = &self;
 
-        if let Some(built_in) = built_in {
-            let output = built_in.run(&self.args)?;
-
-            if self.redirects.is_empty() {
-                io::stdout().write_all(&output.stdout.as_bytes())?;
-                io::stderr().write_all(&output.stderr.as_bytes())?;
-                return Ok(());
-            }
-
-            self.handle_redirects(output)?;
-
-            return Ok(());
-        }
-
-        if path.is_none() {
+        if path.is_none() && built_in.is_none() {
             return Err(anyhow::anyhow!("{}: command not found", name));
         }
 
         if self.redirects.is_empty() {
-            std::process::Command::new(name).args(args).status()?;
+            if let Some(built_in) = built_in {
+                let output = built_in.run(&self.args)?;
+                io::stdout().write_all(&output.stdout.as_bytes())?;
+                io::stderr().write_all(&output.stderr.as_bytes())?;
+            } else {
+                std::process::Command::new(name).args(args).status()?;
+                return Ok(());
+            }
             return Ok(());
         }
 
-        let output = std::process::Command::new(name).args(args).output()?;
-        self.handle_redirects(output)?;
+        let output = if let Some(built_in) = built_in {
+            built_in.run(&args)?
+        } else {
+            std::process::Command::new(name).args(args).output()?.into()
+        };
 
+        self.handle_redirects(output)?;
         Ok(())
     }
 
-    fn handle_redirects<O: Into<BuiltInOutput>>(&self, output: O) -> anyhow::Result<()> {
-        let output: BuiltInOutput = output.into();
-
+    fn handle_redirects(&self, output: CommandOutput) -> anyhow::Result<()> {
         let mut iter = self.redirects.iter().peekable();
         while let Some(redirect) = iter.next() {
             let is_last = iter.peek().is_none();
