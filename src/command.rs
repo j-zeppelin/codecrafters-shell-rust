@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use crate::command::builtin::BuiltIn;
 use crate::command::output::CommandOutput;
-use crate::command::redirect::{Redirect, RedirectTarget};
+use crate::command::redirect::{Redirect, RedirectKind, RedirectTarget};
 use crate::path::find_in_path;
 
 mod builtin;
@@ -64,8 +64,8 @@ impl Command {
         if self.redirects.is_empty() {
             if let Some(built_in) = built_in {
                 let output = built_in.run(&self.args)?;
-                io::stdout().write_all(&output.stdout.as_bytes())?;
-                io::stderr().write_all(&output.stderr.as_bytes())?;
+                io::stdout().write_all(output.stdout.as_bytes())?;
+                io::stderr().write_all(output.stderr.as_bytes())?;
             } else {
                 std::process::Command::new(name).args(args).status()?;
                 return Ok(());
@@ -74,7 +74,7 @@ impl Command {
         }
 
         let output = if let Some(built_in) = built_in {
-            built_in.run(&args)?
+            built_in.run(args)?
         } else {
             std::process::Command::new(name).args(args).output()?.into()
         };
@@ -88,15 +88,18 @@ impl Command {
         while let Some(redirect) = iter.next() {
             let is_last = iter.peek().is_none();
 
-            match (&redirect.target, is_last) {
-                (RedirectTarget::Stdout, true) => {
+            match (&redirect.kind, is_last) {
+                (RedirectKind::StdoutTruncate, true) => {
                     fs::write(&redirect.path, &output.stdout)?;
-                    io::stderr().write_all(&output.stderr.as_bytes())?;
+                    io::stderr().write_all(output.stderr.as_bytes())?;
                 }
-                (RedirectTarget::Stderr, true) => {
+                (RedirectKind::StderrTruncate, true) => {
                     fs::write(&redirect.path, &output.stderr)?;
-                    io::stdout().write_all(&output.stdout.as_bytes())?;
+                    io::stdout().write_all(output.stdout.as_bytes())?;
                 }
+
+                (RedirectKind::StdoutAppend, true) => todo!(),
+                (RedirectKind::StderrAppend, true) => todo!(),
                 (_, false) => {
                     File::create(&redirect.path)?;
                 }

@@ -1,30 +1,35 @@
 use std::path::PathBuf;
 
-pub enum RedirectTarget {
-    Stdout,
-    Stderr,
+pub enum RedirectKind {
+    StdoutTruncate,
+    StderrTruncate,
+    StdoutAppend,
+    StderrAppend,
 }
 
-impl TryFrom<&str> for RedirectTarget {
+impl TryFrom<&str> for RedirectKind {
     type Error = String;
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         match value {
-            ">" => Ok(Self::Stdout),
-            "1>" => Ok(Self::Stdout),
-            "2>" => Ok(Self::Stderr),
+            ">" | "1>" => Ok(Self::StdoutTruncate),
+            "2>" => Ok(Self::StderrTruncate),
+
+            ">>" | "1>>" => Ok(Self::StdoutAppend),
+            "2>>" => Ok(Self::StderrAppend),
+
             _ => Err("not a redirect operator".to_string()),
         }
     }
 }
 
 pub struct Redirect {
-    pub target: RedirectTarget,
     pub path: PathBuf,
+    pub kind: RedirectKind,
 }
 
 impl Redirect {
-    pub fn new(target: RedirectTarget, path: PathBuf) -> Self {
-        Self { target, path }
+    pub fn new(kind: RedirectKind, path: PathBuf) -> Self {
+        Self { kind, path }
     }
 }
