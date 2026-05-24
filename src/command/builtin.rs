@@ -65,7 +65,7 @@ impl BuiltIn {
 
                 for arg in args {
                     if BuiltIn::try_from(arg.as_str()).is_ok() {
-                        output.append_stdout(format!("{arg} is a shell builtin\n").as_str());
+                        output.append_stdout(format!("{arg} is a shell builtin").as_str());
                     } else if let Some(path) = find_in_path(&arg) {
                         output.append_stdout(format!("{} is {}", arg, path.display()).as_str());
                     } else {
