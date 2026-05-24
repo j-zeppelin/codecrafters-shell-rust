@@ -82,15 +82,15 @@ impl BuiltIn {
 
                 if args.is_empty() || args[0] == "~" {
                     env::set_current_dir(&home_path)?;
+                } else {
+                    let path = Path::new(&args[0]);
+
+                    if !path.exists() {
+                        return Err(anyhow!("cd: {}: No such file or directory", path.display()));
+                    }
+
+                    env::set_current_dir(path)?;
                 }
-
-                let path = Path::new(&args[0]);
-
-                if !path.exists() {
-                    return Err(anyhow!("cd: {}: No such file or directory", path.display()));
-                }
-
-                env::set_current_dir(path)?;
             }
         };
         Ok(output)
