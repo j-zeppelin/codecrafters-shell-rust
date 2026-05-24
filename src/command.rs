@@ -1,9 +1,14 @@
 use std::fs::{self, File};
 use std::io::{self, Write};
+use std::mem;
 use std::path::PathBuf;
-use std::{mem, path::Path};
 
-use crate::{builtin::BuiltIn, path::find_in_path};
+use crate::command::builtin::BuiltIn;
+use crate::command::redirect::{Redirect, RedirectTarget};
+use crate::path::find_in_path;
+
+mod builtin;
+mod redirect;
 
 #[derive(Default)]
 pub struct Command {
@@ -11,7 +16,7 @@ pub struct Command {
     pub args: Vec<String>,
     pub path: Option<PathBuf>,
     built_in: Option<BuiltIn>,
-    redirects: Vec<PathBuf>,
+    redirects: Vec<Redirect>,
 }
 
 impl TryFrom<&str> for Command {
@@ -50,42 +55,77 @@ impl Command {
             ..
         } = &self;
 
-        let output: Vec<u8> = if let Some(built_in) = built_in {
-            built_in.run(self)?.unwrap_or_default().into_bytes()
-        } else {
-            if path.is_none() {
-                return Err(anyhow::anyhow!("{}: command not found", name));
+        if let Some(built_in) = built_in {
+            let output = built_in.run(&self.args)?;
+
+            if !self.redirects.is_empty() {
+                let mut iter = self.redirects.iter().peekable();
+
+                while let Some(redirect) = iter.next() {
+                    let is_last = iter.peek().is_none();
+
+                    match (&redirect.target, is_last) {
+                        (RedirectTarget::Stdout, true) => {
+                            fs::write(&redirect.path, &output.stdout)?;
+                            io::stderr().write_all(&output.stderr.as_bytes())?;
+                        }
+                        (RedirectTarget::Stderr, true) => {
+                            fs::write(&redirect.path, &output.stderr)?;
+                            io::stdout().write_all(&output.stdout.as_bytes())?;
+                        }
+                        (_, false) => {
+                            File::create(&redirect.path)?;
+                        }
+                    }
+                }
+            } else {
+                io::stdout().write_all(&output.stdout.as_bytes())?;
+                io::stderr().write_all(&output.stderr.as_bytes())?;
             }
-
-            let output = std::process::Command::new(name).args(args).output()?;
-            io::stderr().write_all(&output.stderr)?;
-            output.stdout
-        };
-
-        if self.redirects.is_empty() {
-            io::stdout().write_all(&output)?;
             return Ok(());
         }
 
+        if path.is_none() {
+            return Err(anyhow::anyhow!("{}: command not found", name));
+        }
+
+        if self.redirects.is_empty() {
+            std::process::Command::new(name).args(args).status()?;
+            return Ok(());
+        }
+
+        let output = std::process::Command::new(name).args(args).output()?;
+
         let mut iter = self.redirects.iter().peekable();
         while let Some(redirect) = iter.next() {
-            if iter.peek().is_none() {
-                fs::write(redirect, &output)?;
-                continue;
+            let is_last = iter.peek().is_none();
+
+            match (&redirect.target, is_last) {
+                (RedirectTarget::Stdout, true) => {
+                    fs::write(&redirect.path, &output.stdout)?;
+                    io::stderr().write_all(&output.stderr)?;
+                }
+                (RedirectTarget::Stderr, true) => {
+                    fs::write(&redirect.path, &output.stderr)?;
+                    io::stdout().write_all(&output.stdout)?;
+                }
+                (_, false) => {
+                    File::create(&redirect.path)?;
+                }
             }
-            File::create(redirect)?;
         }
+
         Ok(())
     }
 
-    fn parse_args(input: &str) -> (Vec<String>, Vec<PathBuf>) {
+    fn parse_args(input: &str) -> (Vec<String>, Vec<Redirect>) {
         let mut args: Vec<String> = Vec::new();
         let mut current_arg = String::new();
         let mut inside_single_quote = false;
         let mut inside_double_quote = false;
         let mut escape_next = false;
-        let mut redirects: Vec<PathBuf> = vec![];
-        let mut redirect_next = false;
+        let mut redirects: Vec<Redirect> = vec![];
+        let mut redirect_next: Option<RedirectTarget> = None;
 
         for c in input.chars() {
             if escape_next {
@@ -111,12 +151,14 @@ impl Command {
 
             if c.is_whitespace() && !inside_single_quote && !inside_double_quote {
                 if !current_arg.is_empty() {
-                    if redirect_next {
-                        redirects.push(PathBuf::from(mem::take(&mut current_arg)));
-                        redirect_next = false;
-                    } else if current_arg == ">" || current_arg == "1>" {
-                        redirect_next = true;
+                    if let Ok(target) = RedirectTarget::try_from(current_arg.as_str()) {
+                        redirect_next = Some(target);
                         current_arg.clear();
+                    } else if let Some(target) = redirect_next.take() {
+                        redirects.push(Redirect::new(
+                            target,
+                            PathBuf::from(mem::take(&mut current_arg)),
+                        ));
                     } else {
                         args.push(mem::take(&mut current_arg));
                     }
@@ -128,8 +170,11 @@ impl Command {
         }
 
         if !current_arg.is_empty() {
-            if redirect_next {
-                redirects.push(PathBuf::from(current_arg));
+            if let Some(target) = redirect_next.take() {
+                redirects.push(Redirect::new(
+                    target,
+                    PathBuf::from(mem::take(&mut current_arg)),
+                ));
             } else {
                 args.push(current_arg);
             }

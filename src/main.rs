@@ -4,7 +4,6 @@ use std::io::{self, Write};
 
 use crate::command::Command;
 
-mod builtin;
 mod command;
 mod path;
 
