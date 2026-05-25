@@ -8,7 +8,7 @@ use crate::command::output::CommandOutput;
 use crate::command::redirect::{Redirect, RedirectKind};
 use crate::path::find_in_path;
 
-mod builtin;
+pub mod builtin;
 mod output;
 mod redirect;
 
@@ -68,7 +68,6 @@ impl Command {
                 io::stderr().write_all(output.stderr.as_bytes())?;
             } else {
                 std::process::Command::new(name).args(args).status()?;
-                return Ok(());
             }
             return Ok(());
         }
@@ -79,11 +78,11 @@ impl Command {
             std::process::Command::new(name).args(args).output()?.into()
         };
 
-        self.handle_redirects(output)?;
+        self.handle_redirects(&output)?;
         Ok(())
     }
 
-    fn handle_redirects(&self, output: CommandOutput) -> anyhow::Result<()> {
+    fn handle_redirects(&self, output: &CommandOutput) -> anyhow::Result<()> {
         let mut iter = self.redirects.iter().peekable();
         while let Some(redirect) = iter.next() {
             let is_last = iter.peek().is_none();

@@ -2,32 +2,26 @@ use std::{
     env,
     path::Path,
     process::{self},
+    str::FromStr,
 };
 
 use crate::{command::output::CommandOutput, path::find_in_path};
 use anyhow::anyhow;
+use rustyline::{
+    Helper, Highlighter, Hinter, Validator,
+    completion::{Completer, Pair},
+};
+use strum::IntoEnumIterator;
+use strum_macros::{Display, EnumIter, EnumString};
 
+#[derive(EnumIter, EnumString, Display)]
+#[strum(serialize_all = "lowercase")]
 pub enum BuiltIn {
     Echo,
     Exit,
     Type,
     Pwd,
     Cd,
-}
-
-impl TryFrom<&str> for BuiltIn {
-    type Error = String;
-
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
-        match value {
-            "echo" => Ok(BuiltIn::Echo),
-            "exit" => Ok(BuiltIn::Exit),
-            "type" => Ok(BuiltIn::Type),
-            "pwd" => Ok(BuiltIn::Pwd),
-            "cd" => Ok(BuiltIn::Cd),
-            _ => Err(format!("not a builtin: {value}")),
-        }
-    }
 }
 
 impl BuiltIn {
@@ -48,13 +42,13 @@ impl BuiltIn {
                 }
 
                 for arg in args {
-                    if BuiltIn::try_from(arg.as_str()).is_ok() {
+                    if BuiltIn::from_str(arg.as_str()).is_ok() {
                         output.append_stdout(format!("{arg} is a shell builtin").as_str());
                     } else if let Some(path) = find_in_path(arg) {
                         output.append_stdout(format!("{} is {}", arg, path.display()).as_str());
                     } else {
                         output.append_stderr(format!("{arg}: not found").as_str());
-                    };
+                    }
                 }
             }
             BuiltIn::Pwd => {
@@ -76,7 +70,32 @@ impl BuiltIn {
 
                 env::set_current_dir(path)?;
             }
-        };
+        }
         Ok(output)
+    }
+}
+
+#[derive(Helper, Hinter, Highlighter, Validator)]
+pub struct BuiltInCompleter;
+
+impl Completer for BuiltInCompleter {
+    type Candidate = Pair;
+
+    fn complete(
+        &self, // FIXME should be `&mut self`
+        line: &str,
+        _pos: usize,
+        _ctx: &rustyline::Context<'_>,
+    ) -> rustyline::Result<(usize, Vec<Self::Candidate>)> {
+        let candidates = BuiltIn::iter()
+            .map(|b| b.to_string())
+            .filter(|b| b.starts_with(line))
+            .map(|b| Pair {
+                display: b.clone(),
+                replacement: b.clone(),
+            })
+            .collect();
+
+        Ok((0, candidates))
     }
 }

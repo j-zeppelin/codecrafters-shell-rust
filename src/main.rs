@@ -1,32 +1,38 @@
-use std::io::stdin;
 #[allow(unused_imports)]
 use std::io::{self, Write};
 
+use rustyline::Editor;
+use rustyline::error::ReadlineError;
+
 use crate::command::Command;
+use crate::command::builtin::BuiltInCompleter;
 
 mod command;
 mod path;
 
-fn main() {
+fn main() -> anyhow::Result<()> {
+    let mut rl: Editor<BuiltInCompleter, _> = Editor::new()?;
+
+    rl.set_helper(Some(BuiltInCompleter));
+
     loop {
-        print!("$ ");
-        io::stdout().flush().unwrap();
+        let readline = rl.readline("$ ");
 
-        let mut input = String::new();
-        stdin()
-            .read_line(&mut input)
-            .expect("could not read from stdin");
-
-        input = input.trim().to_string();
-
-        if input.is_empty() {
-            continue;
-        }
-
-        if let Ok(command) = Command::try_from(input.as_str())
-            && let Err(err) = command.run()
-        {
-            eprintln!("{err}");
-        }
+        match readline {
+            Ok(line) => {
+                if let Ok(command) = Command::try_from(line.as_str())
+                    && let Err(err) = command.run()
+                {
+                    eprintln!("{err}");
+                }
+            }
+            Err(ReadlineError::Interrupted | ReadlineError::Eof) => {
+                break;
+            }
+            Err(err) => {
+                eprintln!("{err}")
+            }
+        };
     }
+    Ok(())
 }

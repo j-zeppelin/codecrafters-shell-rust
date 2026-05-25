@@ -30,6 +30,6 @@ pub struct Redirect {
 
 impl Redirect {
     pub fn new(kind: RedirectKind, path: PathBuf) -> Self {
-        Self { kind, path }
+        Self { path, kind }
     }
 }
