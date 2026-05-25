@@ -1,11 +1,11 @@
-use std::fs::{self, File};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::mem;
 use std::path::PathBuf;
 
 use crate::command::builtin::BuiltIn;
 use crate::command::output::CommandOutput;
-use crate::command::redirect::{Redirect, RedirectKind, RedirectTarget};
+use crate::command::redirect::{Redirect, RedirectKind};
 use crate::path::find_in_path;
 
 mod builtin;
@@ -98,8 +98,24 @@ impl Command {
                     io::stdout().write_all(output.stdout.as_bytes())?;
                 }
 
-                (RedirectKind::StdoutAppend, true) => todo!(),
-                (RedirectKind::StderrAppend, true) => todo!(),
+                (RedirectKind::StdoutAppend, true) => {
+                    OpenOptions::new()
+                        .create(true)
+                        .append(true)
+                        .open(&redirect.path)?
+                        .write_all(output.stdout.as_bytes())?;
+
+                    io::stderr().write_all(output.stderr.as_bytes())?;
+                }
+                (RedirectKind::StderrAppend, true) => {
+                    OpenOptions::new()
+                        .create(true)
+                        .append(true)
+                        .open(&redirect.path)?
+                        .write_all(output.stderr.as_bytes())?;
+
+                    io::stdout().write_all(output.stdout.as_bytes())?;
+                }
                 (_, false) => {
                     File::create(&redirect.path)?;
                 }
@@ -115,7 +131,7 @@ impl Command {
         let mut inside_double_quote = false;
         let mut escape_next = false;
         let mut redirects: Vec<Redirect> = vec![];
-        let mut redirect_next: Option<RedirectTarget> = None;
+        let mut redirect_next: Option<RedirectKind> = None;
 
         for c in input.chars() {
             if escape_next {
@@ -141,7 +157,7 @@ impl Command {
 
             if c.is_whitespace() && !inside_single_quote && !inside_double_quote {
                 if !current_arg.is_empty() {
-                    if let Ok(target) = RedirectTarget::try_from(current_arg.as_str()) {
+                    if let Ok(target) = RedirectKind::try_from(current_arg.as_str()) {
                         redirect_next = Some(target);
                         current_arg.clear();
                     } else if let Some(target) = redirect_next.take() {
