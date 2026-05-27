@@ -92,7 +92,7 @@ impl Completer for BuiltInCompleter {
             .filter(|b| b.starts_with(line))
             .map(|b| Pair {
                 display: b.clone(),
-                replacement: b.clone(),
+                replacement: b.clone() + " ",
             })
             .collect();
 

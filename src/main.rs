@@ -1,8 +1,8 @@
 #[allow(unused_imports)]
 use std::io::{self, Write};
 
-use rustyline::Editor;
 use rustyline::error::ReadlineError;
+use rustyline::{Config, Editor};
 
 use crate::command::Command;
 use crate::command::builtin::BuiltInCompleter;
@@ -11,7 +11,11 @@ mod command;
 mod path;
 
 fn main() -> anyhow::Result<()> {
-    let mut rl: Editor<BuiltInCompleter, _> = Editor::new()?;
+    let config = Config::builder()
+        .completion_type(rustyline::CompletionType::List)
+        .build();
+
+    let mut rl: Editor<BuiltInCompleter, _> = Editor::with_config(config)?;
 
     rl.set_helper(Some(BuiltInCompleter));
 
