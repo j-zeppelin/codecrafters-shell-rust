@@ -20,7 +20,7 @@ impl Completer for ShellCompleter {
         _pos: usize,
         _ctx: &rustyline::Context<'_>,
     ) -> rustyline::Result<(usize, Vec<Self::Candidate>)> {
-        let candidates = self
+        let mut candidates: Vec<Pair> = self
             .builtins
             .iter()
             .map(ToString::to_string)
@@ -32,6 +32,7 @@ impl Completer for ShellCompleter {
             })
             .collect();
 
+        candidates.sort_by(|a, b| a.display.cmp(&b.display));
         Ok((0, candidates))
     }
 }
