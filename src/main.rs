@@ -40,9 +40,9 @@ fn main() -> anyhow::Result<()> {
                 break;
             }
             Err(err) => {
-                eprintln!("{err}")
+                eprintln!("{err}");
             }
-        };
+        }
     }
     Ok(())
 }

@@ -29,15 +29,11 @@ pub fn find_all_executables() -> Vec<String> {
             continue;
         };
 
-        for filename in filenames {
-            let full_path = path.join(filename);
+        for file_name in filenames {
+            let full_path = path.join(&file_name);
 
             if is_executable(&full_path) {
-                let Some(file_name) = full_path.file_name() else {
-                    continue;
-                };
-
-                executables.push(file_name.to_string_lossy().to_string());
+                executables.push(file_name);
             }
         }
     }

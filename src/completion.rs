@@ -23,8 +23,8 @@ impl Completer for ShellCompleter {
         let candidates = self
             .builtins
             .iter()
-            .map(|b| b.to_string())
-            .chain(self.executables.clone().into_iter())
+            .map(ToString::to_string)
+            .chain(self.executables.iter().map(|s| s.as_str().to_string()))
             .filter(|b| b.starts_with(line))
             .map(|b| Pair {
                 display: b.clone(),
@@ -33,14 +33,5 @@ impl Completer for ShellCompleter {
             .collect();
 
         Ok((0, candidates))
-    }
-}
-
-impl ShellCompleter {
-    pub fn new(builtins: Vec<BuiltIn>, executables: Vec<String>) -> Self {
-        Self {
-            builtins,
-            executables,
-        }
     }
 }

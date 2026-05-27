@@ -58,7 +58,7 @@ impl Command {
         } = &self;
 
         if path.is_none() && built_in.is_none() {
-            return Err(anyhow::anyhow!("{}: command not found", name));
+            return Err(anyhow::anyhow!("{name}: command not found"));
         }
 
         if self.redirects.is_empty() {
