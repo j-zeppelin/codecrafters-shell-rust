@@ -7,11 +7,6 @@ use std::{
 
 use crate::{command::output::CommandOutput, path::find_in_path};
 use anyhow::anyhow;
-use rustyline::{
-    Helper, Highlighter, Hinter, Validator,
-    completion::{Completer, Pair},
-};
-use strum::IntoEnumIterator;
 use strum_macros::{Display, EnumIter, EnumString};
 
 #[derive(EnumIter, EnumString, Display)]
@@ -72,30 +67,5 @@ impl BuiltIn {
             }
         }
         Ok(output)
-    }
-}
-
-#[derive(Helper, Hinter, Highlighter, Validator)]
-pub struct BuiltInCompleter;
-
-impl Completer for BuiltInCompleter {
-    type Candidate = Pair;
-
-    fn complete(
-        &self, // FIXME should be `&mut self`
-        line: &str,
-        _pos: usize,
-        _ctx: &rustyline::Context<'_>,
-    ) -> rustyline::Result<(usize, Vec<Self::Candidate>)> {
-        let candidates = BuiltIn::iter()
-            .map(|b| b.to_string())
-            .filter(|b| b.starts_with(line))
-            .map(|b| Pair {
-                display: b.clone(),
-                replacement: b.clone() + " ",
-            })
-            .collect();
-
-        Ok((0, candidates))
     }
 }

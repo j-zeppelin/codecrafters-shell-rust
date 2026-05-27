@@ -1,6 +1,6 @@
 #[cfg(unix)]
 use std::path::Path;
-use std::{env, os::unix::fs::PermissionsExt, path::PathBuf};
+use std::{env, fs, os::unix::fs::PermissionsExt, path::PathBuf};
 
 pub fn find_in_path(cmd: &str) -> Option<PathBuf> {
     let os_path = env::var_os("PATH")?;
@@ -15,6 +15,42 @@ pub fn find_in_path(cmd: &str) -> Option<PathBuf> {
     }
 
     None
+}
+
+pub fn find_all_executables() -> Vec<String> {
+    let Some(os_path) = env::var_os("PATH") else {
+        return vec![];
+    };
+    let paths = env::split_paths(&os_path);
+
+    let mut executables: Vec<String> = Vec::new();
+    for path in paths {
+        let Ok(filenames) = filenames(&path) else {
+            continue;
+        };
+
+        for filename in filenames {
+            let full_path = path.join(filename);
+
+            if is_executable(&full_path) {
+                let Some(file_name) = full_path.file_name() else {
+                    continue;
+                };
+
+                executables.push(file_name.to_string_lossy().to_string());
+            }
+        }
+    }
+    executables
+}
+
+fn filenames(path: &PathBuf) -> std::io::Result<Vec<String>> {
+    fs::read_dir(path)?
+        .map(|entry| {
+            let entry = entry?;
+            Ok(entry.file_name().to_string_lossy().to_string())
+        })
+        .collect()
 }
 
 #[cfg(unix)]

@@ -3,11 +3,14 @@ use std::io::{self, Write};
 
 use rustyline::error::ReadlineError;
 use rustyline::{Config, Editor};
+use strum::IntoEnumIterator;
 
 use crate::command::Command;
-use crate::command::builtin::BuiltInCompleter;
+use crate::command::builtin::BuiltIn;
+use crate::completion::ShellCompleter;
 
 mod command;
+mod completion;
 mod path;
 
 fn main() -> anyhow::Result<()> {
@@ -15,9 +18,12 @@ fn main() -> anyhow::Result<()> {
         .completion_type(rustyline::CompletionType::List)
         .build();
 
-    let mut rl: Editor<BuiltInCompleter, _> = Editor::with_config(config)?;
+    let mut rl: Editor<ShellCompleter, _> = Editor::with_config(config)?;
 
-    rl.set_helper(Some(BuiltInCompleter));
+    rl.set_helper(Some(ShellCompleter {
+        builtins: BuiltIn::iter().collect(),
+        executables: path::find_all_executables(),
+    }));
 
     loop {
         let readline = rl.readline("$ ");
