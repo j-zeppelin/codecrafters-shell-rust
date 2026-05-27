@@ -1,12 +1,15 @@
 use rustyline::{
     Helper, Highlighter, Hinter, Validator,
-    completion::{Completer, Pair},
+    completion::{Completer, FilenameCompleter, Pair},
 };
 
 use crate::command::builtin::BuiltIn;
 
 #[derive(Helper, Hinter, Highlighter, Validator)]
 pub struct ShellCompleter {
+    #[rustyline(Completer)]
+    pub completer: FilenameCompleter,
+
     pub builtins: Vec<BuiltIn>,
     pub executables: Vec<String>,
 }
