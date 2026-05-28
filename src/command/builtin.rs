@@ -1,12 +1,11 @@
 use std::{
-    env,
-    io::{Write, stdout},
+    cmp, env,
     path::Path,
     process::{self},
     str::FromStr,
 };
 
-use crate::{command::output::CommandOutput, path::find_in_path};
+use crate::{command::output::CommandOutput, path::find_in_path, state::ShellState};
 use anyhow::anyhow;
 use strum_macros::{Display, EnumIter, EnumString};
 
@@ -22,7 +21,7 @@ pub enum BuiltIn {
 }
 
 impl BuiltIn {
-    pub fn run(&self, args: &Vec<String>) -> anyhow::Result<CommandOutput> {
+    pub fn run(&self, args: &[String], state: &mut ShellState) -> anyhow::Result<CommandOutput> {
         use anyhow::Ok;
 
         let mut output = CommandOutput::default();
@@ -40,11 +39,11 @@ impl BuiltIn {
 
                 for arg in args {
                     if BuiltIn::from_str(arg.as_str()).is_ok() {
-                        output.append_stdout(format!("{arg} is a shell builtin").as_str());
+                        output.append_stdout(&format!("{arg} is a shell builtin"));
                     } else if let Some(path) = find_in_path(arg) {
-                        output.append_stdout(format!("{} is {}", arg, path.display()).as_str());
+                        output.append_stdout(&format!("{} is {}", arg, path.display()));
                     } else {
-                        output.append_stderr(format!("{arg}: not found").as_str());
+                        output.append_stderr(&format!("{arg}: not found"));
                     }
                 }
             }
@@ -68,18 +67,44 @@ impl BuiltIn {
                 env::set_current_dir(path)?;
             }
             BuiltIn::Complete => {
-                let cmd = Self::get_flag_value(args, "-p").unwrap_or_default();
+                if let Some(cmds) = Self::get_flag_values(args, "-p") {
+                    for cmd in cmds {
+                        if !state.completions.contains_key(&cmd) {
+                            output.append_stderr(&format!(
+                                "complete: {cmd}: no completion specification"
+                            ));
+                        } else {
+                            output.append_stdout(&format!(
+                                "complete -C '{}' {}",
+                                state.completions.get(&cmd).unwrap(),
+                                &cmd
+                            ));
+                        }
+                    }
+                    return Ok(output);
+                }
 
-                output.append_stderr(
-                    format!("complete: {cmd}: no completion specification").as_str(),
-                );
+                if let Some(cmds) = Self::get_flag_values(args, "-C") {
+                    let completion = &cmds[0];
+
+                    dbg!("call");
+                    cmds.iter().skip(1).for_each(|c| {
+                        state.add_completion(c, completion);
+                    });
+                }
             }
         }
         Ok(output)
     }
 
-    fn get_flag_value(args: &Vec<String>, flag: &str) -> Option<String> {
-        let idx = args.iter().position(|a| a == flag).map(|p| p + 1)?;
-        args.get(idx).cloned()
+    fn get_flag_values(args: &[String], flag: &str) -> Option<Vec<String>> {
+        let start_idx = args.iter().position(|a| a == flag).map(|p| p + 1)?;
+        let end_idx = args
+            .iter()
+            .skip(start_idx)
+            .position(|a| a.starts_with("-"))
+            .unwrap_or(args.len());
+
+        Some(args[start_idx..end_idx].to_vec())
     }
 }

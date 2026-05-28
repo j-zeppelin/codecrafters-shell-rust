@@ -5,12 +5,13 @@ use rustyline::{
     completion::{Completer, FilenameCompleter, Pair},
 };
 
-use crate::command::builtin::BuiltIn;
+use crate::{command::builtin::BuiltIn, state::ShellState};
 
 #[derive(Helper, Hinter, Highlighter, Validator)]
 pub struct ShellCompleter {
     pub builtins: Vec<BuiltIn>,
     pub executables: Vec<String>,
+    pub state: ShellState,
     filename_completer: FilenameCompleter,
 }
 
@@ -71,10 +72,11 @@ impl Completer for ShellCompleter {
 }
 
 impl ShellCompleter {
-    pub fn new(builtins: Vec<BuiltIn>, executables: Vec<String>) -> Self {
+    pub fn new(builtins: Vec<BuiltIn>, executables: Vec<String>, state: ShellState) -> Self {
         Self {
             builtins,
             executables,
+            state,
             filename_completer: FilenameCompleter::new(),
         }
     }
