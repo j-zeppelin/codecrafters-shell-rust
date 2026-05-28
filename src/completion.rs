@@ -53,7 +53,7 @@ impl Completer for ShellCompleter {
                     })
                     .collect();
 
-                return Ok((pos, candidates));
+                return Ok((0, candidates));
             }
 
             let (pos, pairs) = self.filename_completer.complete(line, pos, ctx)?;
