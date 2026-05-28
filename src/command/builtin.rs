@@ -1,5 +1,6 @@
 use std::{
     env,
+    io::{Write, stdout},
     path::Path,
     process::{self},
     str::FromStr,
@@ -67,7 +68,7 @@ impl BuiltIn {
                 env::set_current_dir(path)?;
             }
             BuiltIn::Complete => {
-                let cmd = Self::get_flag_value(args, "p").unwrap_or_default();
+                let cmd = Self::get_flag_value(args, "-p").unwrap_or_default();
 
                 output.append_stderr(
                     format!("complete: {cmd}: no completion specification").as_str(),
