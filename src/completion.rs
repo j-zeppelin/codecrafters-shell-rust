@@ -40,10 +40,6 @@ impl Completer for ShellCompleter {
                         .unwrap_or_default(),
                 ];
 
-                dbg!(args[0]);
-                dbg!(args[1]);
-                dbg!(args[2]);
-
                 let output = std::process::Command::new(script)
                     .args(args)
                     .output()
