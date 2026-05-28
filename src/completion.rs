@@ -31,6 +31,7 @@ impl Completer for ShellCompleter {
                 let words: Vec<&str> = line[..pos].split_whitespace().collect();
                 let current_word = words.last().copied().unwrap_or_default();
 
+                dbg!(current_word);
                 let args = vec![
                     cmd_name,
                     current_word,
