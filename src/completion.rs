@@ -103,7 +103,7 @@ impl Completer for ShellCompleter {
 
         candidates.sort_by(|a, b| a.display.cmp(&b.display));
         candidates.dedup_by(|a, b| a.display == b.display);
-        Ok((pos, candidates))
+        Ok((0, candidates))
     }
 }
 
