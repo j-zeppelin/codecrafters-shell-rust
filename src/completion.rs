@@ -53,7 +53,12 @@ impl Completer for ShellCompleter {
                     })
                     .collect();
 
-                return Ok((0, candidates));
+                let word_start = line[..pos]
+                    .rfind(|c: char| c.is_whitespace())
+                    .map(|i| i + 1)
+                    .unwrap_or(0);
+
+                return Ok((word_start, candidates));
             }
 
             let (pos, pairs) = self.filename_completer.complete(line, pos, ctx)?;
