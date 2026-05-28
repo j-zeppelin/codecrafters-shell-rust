@@ -31,7 +31,6 @@ impl Completer for ShellCompleter {
                 let words: Vec<&str> = line[..pos].split_whitespace().collect();
                 let current_word = words.last().copied().unwrap_or_default();
 
-                dbg!(current_word);
                 let args = vec![
                     cmd_name,
                     current_word,
@@ -40,6 +39,10 @@ impl Completer for ShellCompleter {
                         .copied()
                         .unwrap_or_default(),
                 ];
+
+                dbg!(args[0]);
+                dbg!(args[1]);
+                dbg!(args[2]);
 
                 let output = std::process::Command::new(script)
                     .args(args)
