@@ -97,6 +97,12 @@ impl BuiltIn {
                             .insert(c.to_string(), completion.to_string());
                     });
                 }
+
+                if let Some(cmds) = Self::get_flag_values(args, "-r") {
+                    for cmd in cmds {
+                        completer.custom_completions.remove(&cmd);
+                    }
+                }
             }
         }
         Ok(output)
