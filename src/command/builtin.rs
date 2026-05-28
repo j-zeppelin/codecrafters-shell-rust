@@ -66,8 +66,19 @@ impl BuiltIn {
 
                 env::set_current_dir(path)?;
             }
-            BuiltIn::Complete => {}
+            BuiltIn::Complete => {
+                let cmd = Self::get_flag_value(args, "p").unwrap_or_default();
+
+                output.append_stderr(
+                    format!("complete: {cmd}: no completion specification").as_str(),
+                );
+            }
         }
         Ok(output)
+    }
+
+    fn get_flag_value(args: &Vec<String>, flag: &str) -> Option<String> {
+        let idx = args.iter().position(|a| a == flag).map(|p| p + 1)?;
+        args.get(idx).cloned()
     }
 }
