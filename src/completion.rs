@@ -41,6 +41,8 @@ impl Completer for ShellCompleter {
                 ];
 
                 let output = std::process::Command::new(script)
+                    .env("COMP_LINE", line)
+                    .env("COMP_POINT", line.len().to_string())
                     .args(args)
                     .output()
                     .map_err(|err| rustyline::error::ReadlineError::Io(err))?;
