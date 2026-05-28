@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use rustyline::{
     Helper, Highlighter, Hinter, Validator,
     completion::{Completer, FilenameCompleter, Pair},
@@ -25,13 +27,25 @@ impl Completer for ShellCompleter {
             let (pos, pairs) = self.filename_completer.complete(line, pos, ctx)?;
             let pairs = pairs
                 .into_iter()
-                .map(|p| Pair {
-                    display: p.display,
-                    replacement: if p.replacement.ends_with('/') {
-                        p.replacement
+                .map(|p| {
+                    let is_dir = Path::new(p.replacement.trim()).is_dir();
+
+                    let display = if is_dir {
+                        p.display.trim_end_matches('/').to_string() + "/"
+                    } else {
+                        p.display
+                    };
+
+                    let replacement = if is_dir {
+                        p.replacement.trim_end_matches('/').to_string() + "/"
                     } else {
                         p.replacement + " "
-                    },
+                    };
+
+                    Pair {
+                        display,
+                        replacement,
+                    }
                 })
                 .collect();
 
@@ -51,6 +65,7 @@ impl Completer for ShellCompleter {
             .collect();
 
         candidates.sort_by(|a, b| a.display.cmp(&b.display));
+        candidates.dedup_by(|a, b| a.display == b.display);
         Ok((0, candidates))
     }
 }

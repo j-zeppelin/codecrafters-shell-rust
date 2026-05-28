@@ -30,6 +30,7 @@ fn main() -> anyhow::Result<()> {
 
         match readline {
             Ok(line) => {
+                rl.add_history_entry(&line).ok();
                 if let Ok(command) = Command::try_from(line.as_str())
                     && let Err(err) = command.run()
                 {
