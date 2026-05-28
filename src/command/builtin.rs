@@ -17,6 +17,7 @@ pub enum BuiltIn {
     Type,
     Pwd,
     Cd,
+    Complete,
 }
 
 impl BuiltIn {
@@ -65,6 +66,7 @@ impl BuiltIn {
 
                 env::set_current_dir(path)?;
             }
+            BuiltIn::Complete => {}
         }
         Ok(output)
     }
