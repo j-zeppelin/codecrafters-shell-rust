@@ -22,7 +22,20 @@ impl Completer for ShellCompleter {
         ctx: &rustyline::Context<'_>,
     ) -> rustyline::Result<(usize, Vec<Self::Candidate>)> {
         if line.contains(' ') {
-            return self.filename_completer.complete(line, pos, ctx);
+            let (pos, pairs) = self.filename_completer.complete(line, pos, ctx)?;
+            let pairs = pairs
+                .into_iter()
+                .map(|p| Pair {
+                    display: p.display,
+                    replacement: if p.replacement.ends_with('/') {
+                        p.replacement
+                    } else {
+                        p.replacement + " "
+                    },
+                })
+                .collect();
+
+            return Ok((pos, pairs));
         }
 
         let mut candidates: Vec<Pair> = self
