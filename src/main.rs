@@ -8,12 +8,10 @@ use strum::IntoEnumIterator;
 use crate::command::Command;
 use crate::command::builtin::BuiltIn;
 use crate::completion::ShellCompleter;
-use crate::state::ShellState;
 
 mod command;
 mod completion;
 mod path;
-mod state;
 
 fn main() -> anyhow::Result<()> {
     let config = Config::builder()
@@ -25,7 +23,6 @@ fn main() -> anyhow::Result<()> {
     rl.set_helper(Some(ShellCompleter::new(
         BuiltIn::iter().collect(),
         path::find_all_executables(),
-        ShellState::new(),
     )));
 
     loop {
@@ -33,15 +30,14 @@ fn main() -> anyhow::Result<()> {
 
         match readline {
             Ok(line) => {
-                rl.add_history_entry(&line).ok();
+                rl.add_history_entry(&line)?;
 
-                let state = &mut rl
+                let completer = rl
                     .helper_mut()
-                    .ok_or(anyhow::anyhow!("could not access state"))?
-                    .state;
+                    .ok_or(anyhow::anyhow!("could not access state"))?;
 
                 if let Ok(command) = Command::try_from(line.as_str())
-                    && let Err(err) = command.run(state)
+                    && let Err(err) = command.run(completer)
                 {
                     eprintln!("{err}");
                 }

@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use crate::command::builtin::BuiltIn;
 use crate::command::output::CommandOutput;
 use crate::command::redirect::{Redirect, RedirectKind};
+use crate::completion::ShellCompleter;
 use crate::path::find_in_path;
-use crate::state::ShellState;
 
 pub mod builtin;
 mod output;
@@ -47,7 +47,7 @@ impl TryFrom<&str> for Command {
 }
 
 impl Command {
-    pub fn run(&self, state: &mut ShellState) -> anyhow::Result<()> {
+    pub fn run(&self, completer: &mut ShellCompleter) -> anyhow::Result<()> {
         use anyhow::Ok;
 
         let Command {
@@ -64,7 +64,7 @@ impl Command {
 
         if self.redirects.is_empty() {
             if let Some(built_in) = built_in {
-                let output = built_in.run(&self.args, state)?;
+                let output = built_in.run(&self.args, completer)?;
                 io::stdout().write_all(output.stdout.as_bytes())?;
                 io::stderr().write_all(output.stderr.as_bytes())?;
             } else {
@@ -74,7 +74,7 @@ impl Command {
         }
 
         let output = if let Some(built_in) = built_in {
-            built_in.run(args, state)?
+            built_in.run(args, completer)?
         } else {
             std::process::Command::new(name).args(args).output()?.into()
         };

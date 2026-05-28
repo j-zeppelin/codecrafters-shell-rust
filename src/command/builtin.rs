@@ -1,11 +1,11 @@
 use std::{
-    cmp, env,
+    env,
     path::Path,
     process::{self},
     str::FromStr,
 };
 
-use crate::{command::output::CommandOutput, path::find_in_path, state::ShellState};
+use crate::{command::output::CommandOutput, completion::ShellCompleter, path::find_in_path};
 use anyhow::anyhow;
 use strum_macros::{Display, EnumIter, EnumString};
 
@@ -21,7 +21,11 @@ pub enum BuiltIn {
 }
 
 impl BuiltIn {
-    pub fn run(&self, args: &[String], state: &mut ShellState) -> anyhow::Result<CommandOutput> {
+    pub fn run(
+        &self,
+        args: &[String],
+        completer: &mut ShellCompleter,
+    ) -> anyhow::Result<CommandOutput> {
         use anyhow::Ok;
 
         let mut output = CommandOutput::default();
@@ -69,14 +73,14 @@ impl BuiltIn {
             BuiltIn::Complete => {
                 if let Some(cmds) = Self::get_flag_values(args, "-p") {
                     for cmd in cmds {
-                        if !state.completions.contains_key(&cmd) {
+                        if !completer.custom_completions.contains_key(&cmd) {
                             output.append_stderr(&format!(
                                 "complete: {cmd}: no completion specification"
                             ));
                         } else {
                             output.append_stdout(&format!(
                                 "complete -C '{}' {}",
-                                state.completions.get(&cmd).unwrap(),
+                                completer.custom_completions.get(&cmd).unwrap(),
                                 &cmd
                             ));
                         }
@@ -88,7 +92,9 @@ impl BuiltIn {
                     let completion = &cmds[0];
 
                     cmds.iter().skip(1).for_each(|c| {
-                        state.add_completion(c, completion);
+                        completer
+                            .custom_completions
+                            .insert(c.to_string(), completion.to_string());
                     });
                 }
             }

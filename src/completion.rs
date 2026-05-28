@@ -1,17 +1,17 @@
-use std::path::Path;
+use std::{collections::HashMap, path::Path};
 
 use rustyline::{
     Helper, Highlighter, Hinter, Validator,
     completion::{Completer, FilenameCompleter, Pair},
 };
 
-use crate::{command::builtin::BuiltIn, state::ShellState};
+use crate::command::builtin::BuiltIn;
 
 #[derive(Helper, Hinter, Highlighter, Validator)]
 pub struct ShellCompleter {
-    pub builtins: Vec<BuiltIn>,
-    pub executables: Vec<String>,
-    pub state: ShellState,
+    pub custom_completions: HashMap<String, String>,
+    builtins: Vec<BuiltIn>,
+    executables: Vec<String>,
     filename_completer: FilenameCompleter,
 }
 
@@ -27,8 +27,21 @@ impl Completer for ShellCompleter {
         if line.contains(' ') {
             let cmd_name = line.split_whitespace().next().unwrap_or_default();
 
-            if let Some(script) = self.state.completions.get(cmd_name) {
+            if let Some(script) = self.custom_completions.get(cmd_name) {
+                let words: Vec<&str> = line[..pos].split_whitespace().collect();
+                let current_word = words.last().copied().unwrap_or_default();
+
+                let args = vec![
+                    cmd_name,
+                    current_word,
+                    words
+                        .get(words.len().saturating_sub(2))
+                        .copied()
+                        .unwrap_or_default(),
+                ];
+
                 let output = std::process::Command::new(script)
+                    .args(args)
                     .output()
                     .map_err(|err| rustyline::error::ReadlineError::Io(err))?;
 
@@ -85,16 +98,16 @@ impl Completer for ShellCompleter {
 
         candidates.sort_by(|a, b| a.display.cmp(&b.display));
         candidates.dedup_by(|a, b| a.display == b.display);
-        Ok((0, candidates))
+        Ok((pos, candidates))
     }
 }
 
 impl ShellCompleter {
-    pub fn new(builtins: Vec<BuiltIn>, executables: Vec<String>, state: ShellState) -> Self {
+    pub fn new(builtins: Vec<BuiltIn>, executables: Vec<String>) -> Self {
         Self {
             builtins,
             executables,
-            state,
+            custom_completions: HashMap::new(),
             filename_completer: FilenameCompleter::new(),
         }
     }
