@@ -87,7 +87,6 @@ impl BuiltIn {
                 if let Some(cmds) = Self::get_flag_values(args, "-C") {
                     let completion = &cmds[0];
 
-                    dbg!("call");
                     cmds.iter().skip(1).for_each(|c| {
                         state.add_completion(c, completion);
                     });
