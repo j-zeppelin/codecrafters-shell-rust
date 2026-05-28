@@ -1,7 +1,6 @@
 #[allow(unused_imports)]
 use std::io::{self, Write};
 
-use rustyline::completion::FilenameCompleter;
 use rustyline::error::ReadlineError;
 use rustyline::{Config, Editor};
 use strum::IntoEnumIterator;
@@ -21,11 +20,10 @@ fn main() -> anyhow::Result<()> {
 
     let mut rl: Editor<ShellCompleter, _> = Editor::with_config(config)?;
 
-    rl.set_helper(Some(ShellCompleter {
-        builtins: BuiltIn::iter().collect(),
-        executables: path::find_all_executables(),
-        completer: FilenameCompleter::new(),
-    }));
+    rl.set_helper(Some(ShellCompleter::new(
+        BuiltIn::iter().collect(),
+        path::find_all_executables(),
+    )));
 
     loop {
         let readline = rl.readline("$ ");

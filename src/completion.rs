@@ -7,11 +7,9 @@ use crate::command::builtin::BuiltIn;
 
 #[derive(Helper, Hinter, Highlighter, Validator)]
 pub struct ShellCompleter {
-    #[rustyline(Completer)]
-    pub completer: FilenameCompleter,
-
     pub builtins: Vec<BuiltIn>,
     pub executables: Vec<String>,
+    filename_completer: FilenameCompleter,
 }
 
 impl Completer for ShellCompleter {
@@ -20,9 +18,13 @@ impl Completer for ShellCompleter {
     fn complete(
         &self,
         line: &str,
-        _pos: usize,
-        _ctx: &rustyline::Context<'_>,
+        pos: usize,
+        ctx: &rustyline::Context<'_>,
     ) -> rustyline::Result<(usize, Vec<Self::Candidate>)> {
+        if line.contains(' ') {
+            return self.filename_completer.complete(line, pos, ctx);
+        }
+
         let mut candidates: Vec<Pair> = self
             .builtins
             .iter()
@@ -37,5 +39,15 @@ impl Completer for ShellCompleter {
 
         candidates.sort_by(|a, b| a.display.cmp(&b.display));
         Ok((0, candidates))
+    }
+}
+
+impl ShellCompleter {
+    pub fn new(builtins: Vec<BuiltIn>, executables: Vec<String>) -> Self {
+        Self {
+            builtins,
+            executables,
+            filename_completer: FilenameCompleter::new(),
+        }
     }
 }
