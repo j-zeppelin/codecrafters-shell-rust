@@ -25,6 +25,24 @@ impl Completer for ShellCompleter {
         ctx: &rustyline::Context<'_>,
     ) -> rustyline::Result<(usize, Vec<Self::Candidate>)> {
         if line.contains(' ') {
+            let cmd_name = line.split_whitespace().next().unwrap_or_default();
+
+            if let Some(script) = self.state.completions.get(cmd_name) {
+                let output = std::process::Command::new(script)
+                    .output()
+                    .map_err(|err| rustyline::error::ReadlineError::Io(err))?;
+
+                let candidates: Vec<Pair> = String::from_utf8_lossy(&output.stdout)
+                    .lines()
+                    .map(|line| Pair {
+                        display: line.to_string(),
+                        replacement: line.to_string() + " ",
+                    })
+                    .collect();
+
+                return Ok((pos, candidates));
+            }
+
             let (pos, pairs) = self.filename_completer.complete(line, pos, ctx)?;
             let pairs = pairs
                 .into_iter()
