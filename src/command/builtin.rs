@@ -18,6 +18,7 @@ pub enum BuiltIn {
     Pwd,
     Cd,
     Complete,
+    Jobs,
 }
 
 impl BuiltIn {
@@ -71,23 +72,6 @@ impl BuiltIn {
                 env::set_current_dir(path)?;
             }
             BuiltIn::Complete => {
-                if let Some(cmds) = Self::get_flag_values(args, "-p") {
-                    for cmd in cmds {
-                        if !completer.custom_completions.contains_key(&cmd) {
-                            output.append_stderr(&format!(
-                                "complete: {cmd}: no completion specification"
-                            ));
-                        } else {
-                            output.append_stdout(&format!(
-                                "complete -C '{}' {}",
-                                completer.custom_completions.get(&cmd).unwrap(),
-                                &cmd
-                            ));
-                        }
-                    }
-                    return Ok(output);
-                }
-
                 if let Some(cmds) = Self::get_flag_values(args, "-C") {
                     let completion = &cmds[0];
 
@@ -103,7 +87,24 @@ impl BuiltIn {
                         completer.custom_completions.remove(&cmd);
                     }
                 }
+
+                if let Some(cmds) = Self::get_flag_values(args, "-p") {
+                    for cmd in cmds {
+                        if !completer.custom_completions.contains_key(&cmd) {
+                            output.append_stderr(&format!(
+                                "complete: {cmd}: no completion specification"
+                            ));
+                        } else {
+                            output.append_stdout(&format!(
+                                "complete -C '{}' {}",
+                                completer.custom_completions.get(&cmd).unwrap(),
+                                &cmd
+                            ));
+                        }
+                    }
+                }
             }
+            BuiltIn::Jobs => {}
         }
         Ok(output)
     }
@@ -114,6 +115,7 @@ impl BuiltIn {
             .iter()
             .skip(start_idx)
             .position(|a| a.starts_with("-"))
+            .map(|i| i + 1)
             .unwrap_or(args.len());
 
         Some(args[start_idx..end_idx].to_vec())
