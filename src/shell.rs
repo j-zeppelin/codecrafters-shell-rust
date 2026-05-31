@@ -1,4 +1,4 @@
-use std::io::Write;
+use std::{any, io::Write};
 
 use rustyline::{Config, Editor, error::ReadlineError, history::FileHistory};
 use strum::IntoEnumIterator;
@@ -43,11 +43,6 @@ impl Shell {
                     self.editor.add_history_entry(&line).ok();
 
                     if let Ok(command) = Command::try_from(line.as_str()) {
-                        if command.path.is_none() {
-                            eprintln!("shell: {}: command not found", command.name);
-                            continue;
-                        }
-
                         if let Err(err) = if command.built_in.is_some() {
                             self.run_builtin(&command)
                         } else {
@@ -69,6 +64,14 @@ impl Shell {
 
     fn run_external(&mut self, command: &Command) -> anyhow::Result<()> {
         use anyhow::Ok;
+
+        if command.path.is_none() {
+            return Err(anyhow::anyhow!(
+                "shell: {}: command not found",
+                command.name
+            ));
+        }
+
         command.prepare_redirects()?;
 
         let mut cmd = std::process::Command::new(&command.name);
