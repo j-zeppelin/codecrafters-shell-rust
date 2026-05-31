@@ -5,7 +5,7 @@ use std::{
     str::FromStr,
 };
 
-use crate::{command::output::CommandOutput, completion::ShellCompleter, path::find_in_path};
+use crate::{command::output::CommandOutput, path::find_in_path, shell::Shell};
 use anyhow::anyhow;
 use strum_macros::{Display, EnumIter, EnumString};
 
@@ -22,11 +22,7 @@ pub enum BuiltIn {
 }
 
 impl BuiltIn {
-    pub fn run(
-        &self,
-        args: &[String],
-        completer: &mut ShellCompleter,
-    ) -> anyhow::Result<CommandOutput> {
+    pub fn run(&self, args: &[String], shell: &mut Shell) -> anyhow::Result<CommandOutput> {
         use anyhow::Ok;
 
         let mut output = CommandOutput::default();
@@ -73,31 +69,29 @@ impl BuiltIn {
             }
             BuiltIn::Complete => {
                 if let Some(cmds) = Self::get_flag_values(args, "-C") {
-                    let completion = &cmds[0];
+                    let script = &cmds[0];
 
                     cmds.iter().skip(1).for_each(|c| {
-                        completer
-                            .custom_completions
-                            .insert(c.to_string(), completion.to_string());
+                        shell.add_completion(c.clone(), script.clone());
                     });
                 }
 
                 if let Some(cmds) = Self::get_flag_values(args, "-r") {
                     for cmd in cmds {
-                        completer.custom_completions.remove(&cmd);
+                        shell.remove_completion(&cmd);
                     }
                 }
 
                 if let Some(cmds) = Self::get_flag_values(args, "-p") {
                     for cmd in cmds {
-                        if !completer.custom_completions.contains_key(&cmd) {
+                        if shell.get_completion(&cmd).is_none() {
                             output.append_stderr(&format!(
                                 "complete: {cmd}: no completion specification"
                             ));
                         } else {
                             output.append_stdout(&format!(
                                 "complete -C '{}' {}",
-                                completer.custom_completions.get(&cmd).unwrap(),
+                                shell.get_completion(&cmd).unwrap(),
                                 &cmd
                             ));
                         }
@@ -114,9 +108,8 @@ impl BuiltIn {
         let end_idx = args
             .iter()
             .skip(start_idx)
-            .position(|a| a.starts_with("-"))
-            .map(|i| i + 1)
-            .unwrap_or(args.len());
+            .position(|a| a.starts_with('-'))
+            .map_or(args.len(), |i| i + 1);
 
         Some(args[start_idx..end_idx].to_vec())
     }

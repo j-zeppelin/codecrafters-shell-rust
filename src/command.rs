@@ -1,12 +1,9 @@
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::fs::{File, OpenOptions};
 use std::mem;
 use std::path::PathBuf;
 
 use crate::command::builtin::BuiltIn;
-use crate::command::output::CommandOutput;
 use crate::command::redirect::{Redirect, RedirectKind};
-use crate::completion::ShellCompleter;
 use crate::path::find_in_path;
 
 pub mod builtin;
@@ -18,7 +15,8 @@ pub struct Command {
     pub name: String,
     pub args: Vec<String>,
     pub path: Option<PathBuf>,
-    built_in: Option<BuiltIn>,
+    pub built_in: Option<BuiltIn>,
+    pub run_in_background: bool,
     redirects: Vec<Redirect>,
 }
 
@@ -26,7 +24,7 @@ impl TryFrom<&str> for Command {
     type Error = String;
 
     fn try_from(value: &str) -> Result<Self, String> {
-        let (parts, redirect) = Self::parse_args(value);
+        let (parts, redirects, run_in_background) = Self::parse_args(value);
 
         let Some(name) = parts.first() else {
             return Err("command is empty".to_string());
@@ -38,93 +36,74 @@ impl TryFrom<&str> for Command {
 
         Ok(Self {
             name: name.clone(),
-            redirects: redirect,
+            redirects,
             args,
             path,
+            run_in_background,
             built_in,
         })
     }
 }
 
 impl Command {
-    pub fn run(&self, completer: &mut ShellCompleter) -> anyhow::Result<()> {
-        use anyhow::Ok;
+    pub fn prepare_redirects(&self) -> anyhow::Result<()> {
+        let active_stdout = self.stdout_redirect();
+        let active_stderr = self.stderr_redirect();
 
-        let Command {
-            name,
-            args,
-            built_in,
-            path,
-            ..
-        } = &self;
+        for redirect in &self.redirects {
+            let is_active = active_stdout.is_some_and(|r| std::ptr::eq(r, redirect))
+                || active_stderr.is_some_and(|r| std::ptr::eq(r, redirect));
 
-        if path.is_none() && built_in.is_none() {
-            return Err(anyhow::anyhow!("{name}: command not found"));
-        }
-
-        if self.redirects.is_empty() {
-            if let Some(built_in) = built_in {
-                let output = built_in.run(&self.args, completer)?;
-                io::stdout().write_all(output.stdout.as_bytes())?;
-                io::stderr().write_all(output.stderr.as_bytes())?;
-            } else {
-                std::process::Command::new(name).args(args).status()?;
+            if is_active {
+                continue;
             }
-            return Ok(());
-        }
 
-        let output = if let Some(built_in) = built_in {
-            built_in.run(args, completer)?
-        } else {
-            std::process::Command::new(name).args(args).output()?.into()
-        };
-
-        self.handle_redirects(&output)?;
-        Ok(())
-    }
-
-    fn handle_redirects(&self, output: &CommandOutput) -> anyhow::Result<()> {
-        let mut iter = self.redirects.iter().peekable();
-        while let Some(redirect) = iter.next() {
-            let is_last = iter.peek().is_none();
-
-            match (&redirect.kind, is_last) {
-                (RedirectKind::StdoutTruncate, true) => {
-                    fs::write(&redirect.path, &output.stdout)?;
-                    io::stderr().write_all(output.stderr.as_bytes())?;
-                }
-                (RedirectKind::StderrTruncate, true) => {
-                    fs::write(&redirect.path, &output.stderr)?;
-                    io::stdout().write_all(output.stdout.as_bytes())?;
-                }
-
-                (RedirectKind::StdoutAppend, true) => {
-                    OpenOptions::new()
-                        .create(true)
-                        .append(true)
-                        .open(&redirect.path)?
-                        .write_all(output.stdout.as_bytes())?;
-
-                    io::stderr().write_all(output.stderr.as_bytes())?;
-                }
-                (RedirectKind::StderrAppend, true) => {
-                    OpenOptions::new()
-                        .create(true)
-                        .append(true)
-                        .open(&redirect.path)?
-                        .write_all(output.stderr.as_bytes())?;
-
-                    io::stdout().write_all(output.stdout.as_bytes())?;
-                }
-                (_, false) => {
+            match redirect.kind {
+                RedirectKind::StdoutTruncate | RedirectKind::StderrTruncate => {
                     File::create(&redirect.path)?;
                 }
+                RedirectKind::StdoutAppend | RedirectKind::StderrAppend => {
+                    OpenOptions::new()
+                        .create(true)
+                        .append(true)
+                        .open(&redirect.path)?;
+                }
             }
         }
         Ok(())
     }
 
-    fn parse_args(input: &str) -> (Vec<String>, Vec<Redirect>) {
+    pub fn stdout_redirect(&self) -> Option<&Redirect> {
+        self.redirects.iter().rev().find(|r| {
+            matches!(
+                r.kind,
+                RedirectKind::StdoutTruncate | RedirectKind::StdoutAppend
+            )
+        })
+    }
+
+    pub fn stderr_redirect(&self) -> Option<&Redirect> {
+        self.redirects.iter().rev().find(|r| {
+            matches!(
+                r.kind,
+                RedirectKind::StderrTruncate | RedirectKind::StderrAppend
+            )
+        })
+    }
+
+    pub fn open_redirect(redirect: &Redirect) -> anyhow::Result<File> {
+        match redirect.kind {
+            RedirectKind::StdoutTruncate | RedirectKind::StderrTruncate => {
+                Ok(File::create(&redirect.path)?)
+            }
+            RedirectKind::StdoutAppend | RedirectKind::StderrAppend => Ok(OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&redirect.path)?),
+        }
+    }
+
+    fn parse_args(input: &str) -> (Vec<String>, Vec<Redirect>, bool) {
         let mut args: Vec<String> = Vec::new();
         let mut current_arg = String::new();
         let mut inside_single_quote = false;
@@ -132,6 +111,7 @@ impl Command {
         let mut escape_next = false;
         let mut redirects: Vec<Redirect> = vec![];
         let mut redirect_next: Option<RedirectKind> = None;
+        let mut run_in_background = false;
 
         for c in input.chars() {
             if escape_next {
@@ -181,11 +161,13 @@ impl Command {
                     target,
                     PathBuf::from(mem::take(&mut current_arg)),
                 ));
+            } else if current_arg == "&" {
+                run_in_background = true;
             } else {
                 args.push(current_arg);
             }
         }
 
-        (args, redirects)
+        (args, redirects, run_in_background)
     }
 }

@@ -45,7 +45,7 @@ impl Completer for ShellCompleter {
                     .env("COMP_POINT", line.len().to_string())
                     .args(args)
                     .output()
-                    .map_err(|err| rustyline::error::ReadlineError::Io(err))?;
+                    .map_err(rustyline::error::ReadlineError::Io)?;
 
                 let candidates: Vec<Pair> = String::from_utf8_lossy(&output.stdout)
                     .lines()
@@ -57,8 +57,7 @@ impl Completer for ShellCompleter {
 
                 let word_start = line[..pos]
                     .rfind(|c: char| c.is_whitespace())
-                    .map(|i| i + 1)
-                    .unwrap_or(0);
+                    .map_or(0, |i| i + 1);
 
                 return Ok((word_start, candidates));
             }
