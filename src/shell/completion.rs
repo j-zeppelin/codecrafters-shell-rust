@@ -5,7 +5,7 @@ use rustyline::{
     completion::{Completer, FilenameCompleter, Pair},
 };
 
-use crate::command::builtin::BuiltIn;
+use crate::shell::command::builtin::BuiltIn;
 
 #[derive(Helper, Hinter, Highlighter, Validator)]
 pub struct ShellCompleter {

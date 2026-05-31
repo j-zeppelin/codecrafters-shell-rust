@@ -5,9 +5,26 @@ use std::{
     str::FromStr,
 };
 
-use crate::{command::output::CommandOutput, path::find_in_path, shell::Shell};
 use anyhow::anyhow;
 use strum_macros::{Display, EnumIter, EnumString};
+
+use crate::shell::{Shell, command::job::JobStatus, path};
+
+#[derive(Default)]
+pub struct BuiltinOutput {
+    pub stdout: String,
+    pub stderr: String,
+}
+
+impl BuiltinOutput {
+    pub fn append_stdout(&mut self, to_append: &str) {
+        self.stdout.push_str(format!("{to_append}\n").as_str());
+    }
+
+    pub fn append_stderr(&mut self, to_append: &str) {
+        self.stderr.push_str(format!("{to_append}\n").as_str());
+    }
+}
 
 #[derive(EnumIter, EnumString, Display)]
 #[strum(serialize_all = "lowercase")]
@@ -22,10 +39,10 @@ pub enum BuiltIn {
 }
 
 impl BuiltIn {
-    pub fn run(&self, args: &[String], shell: &mut Shell) -> anyhow::Result<CommandOutput> {
+    pub fn run(&self, args: &[String], shell: &mut Shell) -> anyhow::Result<BuiltinOutput> {
         use anyhow::Ok;
 
-        let mut output = CommandOutput::default();
+        let mut output = BuiltinOutput::default();
         match self {
             BuiltIn::Echo => {
                 output.append_stdout(&args.join(" "));
@@ -41,7 +58,7 @@ impl BuiltIn {
                 for arg in args {
                     if BuiltIn::from_str(arg.as_str()).is_ok() {
                         output.append_stdout(&format!("{arg} is a shell builtin"));
-                    } else if let Some(path) = find_in_path(arg) {
+                    } else if let Some(path) = path::find_in_path(arg) {
                         output.append_stdout(&format!("{} is {}", arg, path.display()));
                     } else {
                         output.append_stderr(&format!("{arg}: not found"));
@@ -99,14 +116,33 @@ impl BuiltIn {
                 }
             }
             BuiltIn::Jobs => {
-                let len = shell.background_jobs.len();
-                for (idx, (job_num, cmd)) in shell.background_jobs.iter().enumerate() {
+                let Shell { job_runner, .. } = shell;
+
+                let job_ids: Vec<u32> = job_runner.get_jobs().keys().copied().collect();
+                let len = job_ids.len();
+
+                for (idx, job_id) in job_ids.iter().enumerate() {
                     let marker = match len - 1 - idx {
                         0 => '+',
                         1 => '-',
                         _ => ' ',
                     };
-                    output.append_stdout(&format!("[{job_num}]{marker}  Running {cmd:>24}"));
+
+                    job_runner.check_job(*job_id);
+                    let Some(job) = job_runner.get_job(*job_id) else {
+                        continue;
+                    };
+
+                    let background_indicator = if matches!(job.status, JobStatus::Running) {
+                        "&"
+                    } else {
+                        ""
+                    };
+
+                    output.append_stdout(&format!(
+                        "[{job_id}]{marker}  {} {:>24} {background_indicator}",
+                        job.status, job.cmd
+                    ));
                 }
             }
         }

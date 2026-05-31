@@ -2,12 +2,12 @@ use std::fs::{File, OpenOptions};
 use std::mem;
 use std::path::PathBuf;
 
-use crate::command::builtin::BuiltIn;
-use crate::command::redirect::{Redirect, RedirectKind};
-use crate::path::find_in_path;
+use crate::shell::command::builtin::BuiltIn;
+use crate::shell::command::redirect::{Redirect, RedirectKind};
+use crate::shell::path;
 
 pub mod builtin;
-mod output;
+pub mod job;
 mod redirect;
 
 #[derive(Default)]
@@ -32,7 +32,7 @@ impl TryFrom<&str> for Command {
         };
 
         let built_in = BuiltIn::try_from(name.as_str()).ok();
-        let path = find_in_path(name);
+        let path = path::find_in_path(name);
         let args = parts[1..].to_vec();
         let raw_cmd = line.to_string();
 

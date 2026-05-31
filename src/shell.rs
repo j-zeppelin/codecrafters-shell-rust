@@ -1,16 +1,23 @@
-use std::{collections::BTreeMap, io::Write};
+use std::{collections::BTreeMap, io::Write, process::Child};
 
 use rustyline::{Config, Editor, error::ReadlineError, history::FileHistory};
 use strum::IntoEnumIterator;
 
-use crate::{
-    command::{Command, builtin::BuiltIn},
+use crate::shell::{
+    command::{
+        Command,
+        builtin::BuiltIn,
+        job::{Job, JobRunner},
+    },
     completion::ShellCompleter,
-    path,
 };
 
+mod command;
+mod completion;
+mod path;
+
 pub struct Shell {
-    pub background_jobs: BTreeMap<u32, String>,
+    pub job_runner: JobRunner,
     editor: Editor<ShellCompleter, FileHistory>,
 }
 
@@ -29,7 +36,7 @@ impl Shell {
         )));
 
         Self {
-            background_jobs: BTreeMap::new(),
+            job_runner: JobRunner::new(),
             editor: rl,
         }
     }
@@ -46,7 +53,7 @@ impl Shell {
                         && let Err(err) = if command.built_in.is_some() {
                             self.run_builtin(&command)
                         } else {
-                            self.run_external(&command)
+                            self.run_external(command)
                         }
                     {
                         eprintln!("{err}");
@@ -62,7 +69,7 @@ impl Shell {
         }
     }
 
-    fn run_external(&mut self, command: &Command) -> anyhow::Result<()> {
+    fn run_external(&mut self, command: Command) -> anyhow::Result<()> {
         use anyhow::Ok;
 
         if command.path.is_none() {
@@ -85,8 +92,8 @@ impl Shell {
         }
 
         if command.run_in_background {
-            let pid = cmd.spawn()?.id();
-            self.add_background_job(pid, command);
+            let handle = cmd.spawn()?;
+            self.add_background_job(handle, command);
         } else {
             cmd.status()?;
         }
@@ -121,15 +128,14 @@ impl Shell {
         Ok(())
     }
 
-    fn add_background_job(&mut self, pid: u32, command: &Command) {
-        let job_number = self.background_jobs.len() + 1;
+    fn add_background_job(&mut self, handle: Child, command: Command) {
+        let pid = handle.id();
+        let job_id = self.job_runner.add_job(Job::new(
+            handle,
+            format!("{} {}", command.name, command.args.join(" ")),
+        ));
 
-        self.background_jobs.insert(
-            u32::try_from(job_number).expect("could not convert to u32"),
-            command.raw_cmd.clone(),
-        );
-
-        println!("[{job_number}] {pid}");
+        println!("[{job_id}] {pid}");
     }
 
     pub fn add_completion(&mut self, command: String, script: String) {
