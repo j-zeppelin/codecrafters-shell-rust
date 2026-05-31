@@ -98,7 +98,11 @@ impl BuiltIn {
                     }
                 }
             }
-            BuiltIn::Jobs => {}
+            BuiltIn::Jobs => {
+                for (pid, cmd) in shell.background_jobs.iter() {
+                    output.append_stdout(&format!("[{pid}]+  Running {cmd:>24}"));
+                }
+            }
         }
         Ok(output)
     }

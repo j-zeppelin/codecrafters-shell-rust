@@ -1,4 +1,4 @@
-use std::{any, io::Write};
+use std::{any, collections::HashMap, io::Write};
 
 use rustyline::{Config, Editor, error::ReadlineError, history::FileHistory};
 use strum::IntoEnumIterator;
@@ -10,7 +10,7 @@ use crate::{
 };
 
 pub struct Shell {
-    pub background_jobs: Vec<u32>,
+    pub background_jobs: HashMap<u32, String>,
     editor: Editor<ShellCompleter, FileHistory>,
 }
 
@@ -29,7 +29,7 @@ impl Shell {
         )));
 
         Self {
-            background_jobs: Vec::new(),
+            background_jobs: HashMap::new(),
             editor: rl,
         }
     }
@@ -86,7 +86,7 @@ impl Shell {
 
         if command.run_in_background {
             let pid = cmd.spawn()?.id();
-            self.add_background_job(pid);
+            self.add_background_job(pid, command);
         } else {
             cmd.status()?;
         }
@@ -121,8 +121,8 @@ impl Shell {
         Ok(())
     }
 
-    fn add_background_job(&mut self, pid: u32) {
-        self.background_jobs.push(pid);
+    fn add_background_job(&mut self, pid: u32, command: &Command) {
+        self.background_jobs.insert(pid, command.raw_cmd.clone());
         let job_number = self.background_jobs.len();
         println!("[{job_number}] {pid}");
     }
