@@ -2,6 +2,8 @@ use std::{collections::BTreeMap, process::Child};
 
 use strum_macros::{Display, EnumString};
 
+use crate::shell::command::job;
+
 #[derive(EnumString, Display)]
 pub enum JobStatus {
     Running,
@@ -12,6 +14,7 @@ pub struct Job {
     pub handle: Child,
     pub status: JobStatus,
     pub cmd: String,
+    reported_done: bool,
 }
 
 impl Job {
@@ -20,6 +23,7 @@ impl Job {
             handle,
             status: JobStatus::Running,
             cmd,
+            reported_done: false,
         }
     }
 }
@@ -35,6 +39,35 @@ impl JobRunner {
             jobs: BTreeMap::new(),
             current_id: 0,
         }
+    }
+
+    pub fn tick(&mut self) -> Vec<(u32, &Job)> {
+        let to_remove: Vec<u32> = self
+            .jobs
+            .iter()
+            .filter(|(_, j)| j.reported_done)
+            .map(|(k, _)| *k)
+            .collect();
+
+        for key in to_remove {
+            self.jobs.remove(&key);
+        }
+
+        for job in self.jobs.values_mut() {
+            if let Ok(Some(_)) = job.handle.try_wait() {
+                job.status = JobStatus::Done;
+            }
+        }
+
+        self.jobs
+            .iter_mut()
+            .map(|(id, job)| {
+                if matches!(job.status, JobStatus::Done) {
+                    job.reported_done = true;
+                }
+                (*id, &*job)
+            })
+            .collect()
     }
 
     pub fn get_job(&self, job_id: u32) -> Option<&Job> {

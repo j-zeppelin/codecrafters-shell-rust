@@ -118,19 +118,14 @@ impl BuiltIn {
             BuiltIn::Jobs => {
                 let Shell { job_runner, .. } = shell;
 
-                let job_ids: Vec<u32> = job_runner.get_jobs().keys().copied().collect();
-                let len = job_ids.len();
+                let jobs = job_runner.tick();
+                let len = jobs.len();
 
-                for (idx, job_id) in job_ids.iter().enumerate() {
+                for (idx, (job_id, job)) in jobs.iter().enumerate() {
                     let marker = match len - 1 - idx {
                         0 => '+',
                         1 => '-',
                         _ => ' ',
-                    };
-
-                    job_runner.check_job(*job_id);
-                    let Some(job) = job_runner.get_job(*job_id) else {
-                        continue;
                     };
 
                     let background_indicator = if matches!(job.status, JobStatus::Running) {
