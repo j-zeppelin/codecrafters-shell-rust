@@ -122,8 +122,11 @@ impl Shell {
     }
 
     fn add_background_job(&mut self, pid: u32, command: &Command) {
-        self.background_jobs.insert(pid, command.raw_cmd.clone());
-        let job_number = self.background_jobs.len();
+        let job_number = self.background_jobs.len() + 1;
+
+        self.background_jobs
+            .insert(job_number as u32, command.raw_cmd.clone());
+
         println!("[{job_number}] {pid}");
     }
 
