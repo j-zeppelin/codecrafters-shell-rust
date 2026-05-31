@@ -66,10 +66,7 @@ impl Shell {
         use anyhow::Ok;
 
         if command.path.is_none() {
-            return Err(anyhow::anyhow!(
-                "shell: {}: command not found",
-                command.name
-            ));
+            return Err(anyhow::anyhow!("{}: command not found", command.name));
         }
 
         command.prepare_redirects()?;
