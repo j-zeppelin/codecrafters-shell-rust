@@ -1,4 +1,4 @@
-use std::{any, collections::HashMap, io::Write};
+use std::{collections::BTreeMap, io::Write};
 
 use rustyline::{Config, Editor, error::ReadlineError, history::FileHistory};
 use strum::IntoEnumIterator;
@@ -10,7 +10,7 @@ use crate::{
 };
 
 pub struct Shell {
-    pub background_jobs: HashMap<u32, String>,
+    pub background_jobs: BTreeMap<u32, String>,
     editor: Editor<ShellCompleter, FileHistory>,
 }
 
@@ -29,7 +29,7 @@ impl Shell {
         )));
 
         Self {
-            background_jobs: HashMap::new(),
+            background_jobs: BTreeMap::new(),
             editor: rl,
         }
     }
@@ -42,14 +42,14 @@ impl Shell {
                 Ok(line) => {
                     self.editor.add_history_entry(&line).ok();
 
-                    if let Ok(command) = Command::try_from(line.as_str()) {
-                        if let Err(err) = if command.built_in.is_some() {
+                    if let Ok(command) = Command::try_from(line.as_str())
+                        && let Err(err) = if command.built_in.is_some() {
                             self.run_builtin(&command)
                         } else {
                             self.run_external(&command)
-                        } {
-                            eprintln!("{err}");
                         }
+                    {
+                        eprintln!("{err}");
                     }
                 }
                 Err(ReadlineError::Interrupted | ReadlineError::Eof) => {
@@ -124,8 +124,10 @@ impl Shell {
     fn add_background_job(&mut self, pid: u32, command: &Command) {
         let job_number = self.background_jobs.len() + 1;
 
-        self.background_jobs
-            .insert(job_number as u32, command.raw_cmd.clone());
+        self.background_jobs.insert(
+            u32::try_from(job_number).expect("could not convert to u32"),
+            command.raw_cmd.clone(),
+        );
 
         println!("[{job_number}] {pid}");
     }

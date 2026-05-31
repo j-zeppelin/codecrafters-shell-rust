@@ -99,8 +99,14 @@ impl BuiltIn {
                 }
             }
             BuiltIn::Jobs => {
-                for (pid, cmd) in shell.background_jobs.iter() {
-                    output.append_stdout(&format!("[{pid}]+  Running {cmd:>24}"));
+                let len = shell.background_jobs.len();
+                for (idx, (job_num, cmd)) in shell.background_jobs.iter().enumerate() {
+                    let marker = match len - 1 - idx {
+                        0 => '+',
+                        1 => '-',
+                        _ => ' ',
+                    };
+                    output.append_stdout(&format!("[{job_num}]{marker}  Running {cmd:>24}"));
                 }
             }
         }
