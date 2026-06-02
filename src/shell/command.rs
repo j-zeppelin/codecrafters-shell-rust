@@ -7,7 +7,6 @@ use crate::shell::command::redirect::{Redirect, RedirectKind};
 use crate::shell::path;
 
 pub mod builtin;
-pub mod job;
 mod redirect;
 
 #[derive(Default)]
@@ -20,28 +19,24 @@ pub struct Command {
     redirects: Vec<Redirect>,
 }
 
-impl TryFrom<&str> for Command {
-    type Error = String;
-
-    fn try_from(line: &str) -> Result<Self, String> {
+impl From<&str> for Command {
+    fn from(line: &str) -> Self {
+        assert!(!line.is_empty());
         let (parts, redirects, run_in_background) = Self::parse_args(line);
 
-        let Some(name) = parts.first() else {
-            return Err("command is empty".to_string());
-        };
-
+        let name = &parts[0];
         let built_in = BuiltIn::try_from(name.as_str()).ok();
-        let path = path::find_in_path(name);
+        let path = path::find_in_path(&name);
         let args = parts[1..].to_vec();
 
-        Ok(Self {
+        Self {
             name: name.clone(),
             redirects,
             args,
             path,
             run_in_background,
             built_in,
-        })
+        }
     }
 }
 

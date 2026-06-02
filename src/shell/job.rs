@@ -30,23 +30,21 @@ impl Job {
 
 pub struct JobRunner {
     jobs: BTreeMap<u32, Job>,
-    current_id: u32,
 }
 
 impl JobRunner {
     pub fn new() -> Self {
         Self {
             jobs: BTreeMap::new(),
-            current_id: 0,
         }
     }
 
     pub fn add_job(&mut self, job: Job) -> u32 {
         self.refresh_jobs();
+        let id = *self.jobs.keys().max().unwrap_or(&0) + 1;
+        self.jobs.insert(id, job);
 
-        self.current_id = *self.jobs.keys().max().unwrap_or(&0) + 1;
-        self.jobs.insert(self.current_id, job);
-        return self.current_id;
+        id
     }
 
     pub fn get_all_jobs(&mut self) -> Vec<u32> {

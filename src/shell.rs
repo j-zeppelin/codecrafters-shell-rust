@@ -1,20 +1,23 @@
-use std::{io::Write, process::Child};
+use std::{
+    io::{Write, pipe},
+    process::Child,
+};
 
 use rustyline::{Config, Editor, error::ReadlineError, history::FileHistory};
 use strum::IntoEnumIterator;
 
 use crate::shell::{
-    command::{
-        Command,
-        builtin::BuiltIn,
-        job::{Job, JobRunner},
-    },
+    command::{Command, builtin::BuiltIn},
     completion::ShellCompleter,
+    job::{Job, JobRunner},
+    pipeline::Pipeline,
 };
 
 mod command;
 mod completion;
+mod job;
 mod path;
+mod pipeline;
 
 pub struct Shell {
     pub job_runner: JobRunner,
@@ -48,15 +51,14 @@ impl Shell {
 
             match readline {
                 Ok(line) => {
+                    if line.is_empty() {
+                        continue;
+                    }
+
                     self.editor.add_history_entry(&line).ok();
 
-                    if let Ok(command) = Command::try_from(line.as_str())
-                        && let Err(err) = if command.built_in.is_some() {
-                            self.run_builtin(&command)
-                        } else {
-                            self.run_external(command)
-                        }
-                    {
+                    let mut pipeline = Pipeline::from(line.as_str());
+                    if let Err(err) = pipeline.run(self) {
                         eprintln!("{err}");
                     }
                 }
@@ -70,66 +72,9 @@ impl Shell {
         }
     }
 
-    fn run_external(&mut self, command: Command) -> anyhow::Result<()> {
-        use anyhow::Ok;
+    // background jobs
 
-        if command.path.is_none() {
-            return Err(anyhow::anyhow!("{}: command not found", command.name));
-        }
-
-        command.prepare_redirects()?;
-
-        let mut cmd = std::process::Command::new(&command.name);
-        cmd.args(&command.args);
-
-        if let Some(redirect) = command.stdout_redirect() {
-            let file = Command::open_redirect(redirect)?;
-            cmd.stdout(file);
-        }
-
-        if let Some(redirect) = command.stderr_redirect() {
-            let file = Command::open_redirect(redirect)?;
-            cmd.stderr(file);
-        }
-
-        if command.run_in_background {
-            let handle = cmd.spawn()?;
-            self.add_background_job(handle, command);
-        } else {
-            cmd.status()?;
-        }
-
-        Ok(())
-    }
-
-    fn run_builtin(&mut self, command: &Command) -> anyhow::Result<()> {
-        assert!(command.built_in.is_some());
-        command.prepare_redirects()?;
-
-        let output = command
-            .built_in
-            .as_ref()
-            .unwrap()
-            .run(&command.args, self)?;
-
-        if let Some(redirect) = command.stdout_redirect() {
-            let mut file = Command::open_redirect(redirect)?;
-            file.write_all(output.stdout.as_bytes())?;
-        } else {
-            std::io::stdout().write_all(output.stdout.as_bytes())?;
-        }
-
-        if let Some(redirect) = command.stderr_redirect() {
-            let mut file = Command::open_redirect(redirect)?;
-            file.write_all(output.stderr.as_bytes())?;
-        } else {
-            std::io::stderr().write_all(output.stderr.as_bytes())?;
-        }
-
-        Ok(())
-    }
-
-    fn add_background_job(&mut self, handle: Child, command: Command) {
+    pub fn add_background_job(&mut self, handle: Child, command: &Command) {
         let pid = handle.id();
         let job_id = self.job_runner.add_job(Job::new(
             handle,
@@ -164,8 +109,7 @@ impl Shell {
 
     pub fn get_completion(&self, command: &str) -> Option<String> {
         self.editor
-            .helper()
-            .unwrap()
+            .helper()?
             .custom_completions
             .get(command)
             .cloned()

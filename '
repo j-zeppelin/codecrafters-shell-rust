@@ -1,0 +1,100 @@
+use std::{io::Write, process::{ChildStdout, Output, Stdio}};
+
+use crate::shell::{Shell, command::Command};
+
+pub struct Pipeline {
+    commands: Vec<Command>,
+}
+
+impl From<&str> for Pipeline {
+    fn from(line: &str) -> Self {
+        let parts: Vec<&str> = line.split('|').collect();
+        let commands: Vec<_> = parts.iter().map(|p| Command::from(*p)).collect();
+
+        Self { commands }
+    }
+}
+
+impl Pipeline {
+    pub fn run(self, shell: &mut Shell) -> anyhow::Result<()> {
+        use anyhow::Ok;
+
+        let mut iter = self.commands.iter().peekable();
+        while let Some(cmd) = iter.next() {
+            if  {
+                
+            }
+        }
+
+        Ok(())
+    }
+
+    fn run_external(
+        &mut self,
+        shell: &mut Shell,
+        command: &Command,
+        prev_stdout: Option<ChildStdout>,
+        is_last: bool,
+    ) -> anyhow::Result<Option<Output>> {
+        use anyhow::Ok;
+
+        if command.path.is_none() {
+            return Err(anyhow::anyhow!("{}: command not found", command.name));
+        }
+
+        command.prepare_redirects()?;
+
+        let mut cmd = std::process::Command::new(&command.name);
+        cmd.args(&command.args);
+
+        if let Some(redirect) = command.stdout_redirect() {
+            let file = Command::open_redirect(redirect)?;
+            cmd.stdout(file);
+        }
+
+        if let Some(redirect) = command.stderr_redirect() {
+            let file = Command::open_redirect(redirect)?;
+            cmd.stderr(file);
+        }
+
+        let output = if command.run_in_background {
+            let handle = cmd.spawn()?;
+            shell.add_background_job(handle, command);
+            None
+        } else if return_stdout {
+            Some(cmd.output()?)
+        } else {
+            cmd.status()?;
+            None
+        };
+
+        Ok(output)
+    }
+
+    fn run_builtin(&mut self, shell: &mut Shell, command: &Command) -> anyhow::Result<()> {
+        assert!(command.built_in.is_some());
+        command.prepare_redirects()?;
+
+        let output = command
+            .built_in
+            .as_ref()
+            .unwrap()
+            .run(&command.args, shell)?;
+
+        if let Some(redirect) = command.stdout_redirect() {
+            let mut file = Command::open_redirect(redirect)?;
+            file.write_all(output.stdout.as_bytes())?;
+        } else {
+            std::io::stdout().write_all(output.stdout.as_bytes())?;
+        }
+
+        if let Some(redirect) = command.stderr_redirect() {
+            let mut file = Command::open_redirect(redirect)?;
+            file.write_all(output.stderr.as_bytes())?;
+        } else {
+            std::io::stderr().write_all(output.stderr.as_bytes())?;
+        }
+
+        Ok(())
+    }
+}
