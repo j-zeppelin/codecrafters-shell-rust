@@ -2,8 +2,6 @@ use std::{collections::BTreeMap, process::Child};
 
 use strum_macros::{Display, EnumString};
 
-use crate::shell::command::job;
-
 #[derive(EnumString, Display)]
 pub enum JobStatus {
     Running,
@@ -11,9 +9,10 @@ pub enum JobStatus {
 }
 
 pub struct Job {
-    pub handle: Child,
-    pub status: JobStatus,
-    pub cmd: String,
+    handle: Child,
+    status: JobStatus,
+    cmd: String,
+    marker: char,
     reported_done: bool,
 }
 
@@ -23,6 +22,7 @@ impl Job {
             handle,
             status: JobStatus::Running,
             cmd,
+            marker: ' ',
             reported_done: false,
         }
     }
@@ -41,7 +41,41 @@ impl JobRunner {
         }
     }
 
-    pub fn tick(&mut self) -> Vec<(u32, &Job)> {
+    pub fn add_job(&mut self, job: Job) -> u32 {
+        self.current_id += 1;
+        self.jobs.insert(self.current_id, job);
+
+        return self.current_id;
+    }
+
+    pub fn get_all_jobs(&mut self) -> Vec<u32> {
+        self.refresh_jobs();
+
+        self.jobs
+            .iter_mut()
+            .map(|(id, job)| {
+                if matches!(job.status, JobStatus::Done) {
+                    job.reported_done = true;
+                }
+                *id
+            })
+            .collect()
+    }
+
+    pub fn get_finished_jobs(&mut self) -> Vec<u32> {
+        self.refresh_jobs();
+
+        self.jobs
+            .iter_mut()
+            .filter(|(_, job)| matches!(job.status, JobStatus::Done))
+            .map(|(id, job)| {
+                job.reported_done = true;
+                *id
+            })
+            .collect()
+    }
+
+    fn refresh_jobs(&mut self) {
         let to_remove: Vec<u32> = self
             .jobs
             .iter()
@@ -53,58 +87,36 @@ impl JobRunner {
             self.jobs.remove(&key);
         }
 
-        for job in self.jobs.values_mut() {
+        let len = self.jobs.len();
+        for (idx, job) in self.jobs.values_mut().enumerate() {
             if let Ok(Some(_)) = job.handle.try_wait() {
                 job.status = JobStatus::Done;
             }
+
+            let marker = match len - 1 - idx {
+                0 => '+',
+                1 => '-',
+                _ => ' ',
+            };
+
+            job.marker = marker;
         }
-
-        self.jobs
-            .iter_mut()
-            .map(|(id, job)| {
-                if matches!(job.status, JobStatus::Done) {
-                    job.reported_done = true;
-                }
-                (*id, &*job)
-            })
-            .collect()
     }
 
-    pub fn get_job(&self, job_id: u32) -> Option<&Job> {
-        self.jobs.get(&job_id)
-    }
-
-    pub fn get_jobs(&self) -> &BTreeMap<u32, Job> {
-        &self.jobs
-    }
-
-    pub fn add_job(&mut self, job: Job) -> u32 {
-        self.current_id += 1;
-        self.jobs.insert(self.current_id, job);
-
-        return self.current_id;
-    }
-
-    pub fn check_job(&mut self, job_id: u32) {
-        self.clean_jobs();
-
-        if let Some(job) = self.jobs.get_mut(&job_id) {
-            if let Ok(Some(_)) = job.handle.try_wait() {
-                job.status = JobStatus::Done;
-            }
+    pub fn job_to_string(&self, job_id: u32) -> String {
+        let Some(job) = self.jobs.get(&job_id) else {
+            return String::new();
         };
-    }
 
-    fn clean_jobs(&mut self) {
-        let keys: Vec<u32> = self
-            .jobs
-            .iter()
-            .filter(|(_, j)| matches!(j.status, JobStatus::Done))
-            .map(|(k, _)| *k)
-            .collect();
+        let background_indicator = if matches!(job.status, JobStatus::Running) {
+            "&"
+        } else {
+            ""
+        };
 
-        for key in keys {
-            self.jobs.remove(&key);
-        }
+        format!(
+            "[{job_id}]{}  {} {:>24} {background_indicator}",
+            job.marker, job.status, job.cmd
+        )
     }
 }

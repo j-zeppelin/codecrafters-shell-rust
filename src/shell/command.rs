@@ -17,7 +17,6 @@ pub struct Command {
     pub path: Option<PathBuf>,
     pub built_in: Option<BuiltIn>,
     pub run_in_background: bool,
-    pub raw_cmd: String,
     redirects: Vec<Redirect>,
 }
 
@@ -34,7 +33,6 @@ impl TryFrom<&str> for Command {
         let built_in = BuiltIn::try_from(name.as_str()).ok();
         let path = path::find_in_path(name);
         let args = parts[1..].to_vec();
-        let raw_cmd = line.to_string();
 
         Ok(Self {
             name: name.clone(),
@@ -43,7 +41,6 @@ impl TryFrom<&str> for Command {
             path,
             run_in_background,
             built_in,
-            raw_cmd,
         })
     }
 }

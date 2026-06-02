@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, io::Write, process::Child};
+use std::{io::Write, process::Child};
 
 use rustyline::{Config, Editor, error::ReadlineError, history::FileHistory};
 use strum::IntoEnumIterator;
@@ -43,6 +43,7 @@ impl Shell {
 
     pub fn run(&mut self) {
         loop {
+            self.display_finished_jobs();
             let readline = self.editor.readline("$ ");
 
             match readline {
@@ -138,6 +139,13 @@ impl Shell {
         println!("[{job_id}] {pid}");
     }
 
+    fn display_finished_jobs(&mut self) {
+        for job_id in &self.job_runner.get_finished_jobs() {
+            println!("{}", self.job_runner.job_to_string(*job_id));
+        }
+    }
+
+    // completion
     pub fn add_completion(&mut self, command: String, script: String) {
         self.editor
             .helper_mut()

@@ -8,7 +8,7 @@ use std::{
 use anyhow::anyhow;
 use strum_macros::{Display, EnumIter, EnumString};
 
-use crate::shell::{Shell, command::job::JobStatus, path};
+use crate::shell::{Shell, path};
 
 #[derive(Default)]
 pub struct BuiltinOutput {
@@ -118,26 +118,8 @@ impl BuiltIn {
             BuiltIn::Jobs => {
                 let Shell { job_runner, .. } = shell;
 
-                let jobs = job_runner.tick();
-                let len = jobs.len();
-
-                for (idx, (job_id, job)) in jobs.iter().enumerate() {
-                    let marker = match len - 1 - idx {
-                        0 => '+',
-                        1 => '-',
-                        _ => ' ',
-                    };
-
-                    let background_indicator = if matches!(job.status, JobStatus::Running) {
-                        "&"
-                    } else {
-                        ""
-                    };
-
-                    output.append_stdout(&format!(
-                        "[{job_id}]{marker}  {} {:>24} {background_indicator}",
-                        job.status, job.cmd
-                    ));
+                for job_id in job_runner.get_all_jobs() {
+                    output.append_stdout(&job_runner.job_to_string(job_id));
                 }
             }
         }
