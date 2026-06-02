@@ -1,10 +1,13 @@
 use std::fs::{File, OpenOptions};
+use std::io::Write;
 use std::mem;
 use std::path::PathBuf;
+use std::process::{Child, Stdio};
 
 use crate::shell::command::builtin::BuiltIn;
 use crate::shell::command::redirect::{Redirect, RedirectKind};
-use crate::shell::path;
+use crate::shell::pipeline::PipelineInput;
+use crate::shell::{Shell, path};
 
 pub mod builtin;
 mod redirect;
@@ -26,7 +29,7 @@ impl From<&str> for Command {
 
         let name = &parts[0];
         let built_in = BuiltIn::try_from(name.as_str()).ok();
-        let path = path::find_in_path(&name);
+        let path = path::find_in_path(name);
         let args = parts[1..].to_vec();
 
         Self {
@@ -41,6 +44,113 @@ impl From<&str> for Command {
 }
 
 impl Command {
+    // execution
+
+    pub fn run_external(
+        &self,
+        shell: &mut Shell,
+        prev_stdout: Option<PipelineInput>,
+        is_last: bool,
+        children: &mut Vec<Child>,
+    ) -> anyhow::Result<Option<PipelineInput>> {
+        use anyhow::Ok;
+
+        if self.path.is_none() {
+            return Err(anyhow::anyhow!("{}: command not found", self.name));
+        }
+
+        self.prepare_redirects()?;
+
+        let mut cmd = std::process::Command::new(&self.name);
+        cmd.args(&self.args);
+
+        let mut buffered_input = None;
+        match prev_stdout {
+            Some(PipelineInput::ChildStdout(stdout)) => {
+                cmd.stdin(Stdio::from(stdout));
+            }
+            Some(PipelineInput::Buffer(buf)) => {
+                cmd.stdin(Stdio::piped());
+                buffered_input = Some(buf);
+            }
+            None => {}
+        }
+
+        if let Some(redirect) = self.stdout_redirect() {
+            let file = Command::open_redirect(redirect)?;
+            cmd.stdout(file);
+        } else if !is_last {
+            cmd.stdout(Stdio::piped());
+        }
+
+        if let Some(redirect) = self.stderr_redirect() {
+            let file = Command::open_redirect(redirect)?;
+            cmd.stderr(file);
+        }
+
+        if self.run_in_background {
+            let handle = cmd.spawn()?;
+            shell.add_background_job(handle, self);
+            return Ok(None);
+        }
+
+        let mut child = cmd.spawn()?;
+
+        if let Some(buf) = buffered_input {
+            let mut stdin = child
+                .stdin
+                .take()
+                .ok_or_else(|| anyhow::anyhow!("failed to open child.stdin"))?;
+
+            stdin.write_all(&buf)?;
+            drop(stdin);
+        }
+
+        let child_stdout = match child.stdout.take() {
+            Some(stdout) => Ok(Some(PipelineInput::ChildStdout(stdout))),
+            None => Ok(Some(PipelineInput::Buffer(vec![]))),
+        }?;
+
+        if is_last {
+            child.wait()?;
+            return Ok(Some(PipelineInput::Buffer(vec![])));
+        }
+
+        children.push(child);
+        Ok(child_stdout)
+    }
+
+    pub fn run_builtin(
+        &self,
+        shell: &mut Shell,
+        is_last: bool,
+    ) -> anyhow::Result<Option<PipelineInput>> {
+        assert!(self.built_in.is_some());
+        self.prepare_redirects()?;
+
+        let output = self.built_in.as_ref().unwrap().run(&self.args, shell)?;
+
+        if let Some(redirect) = self.stdout_redirect() {
+            let mut file = Command::open_redirect(redirect)?;
+            file.write_all(output.stdout.as_bytes())?;
+        } else {
+            if !is_last {
+                return Ok(Some(PipelineInput::Buffer(output.stdout.into_bytes())));
+            }
+
+            std::io::stdout().write_all(output.stdout.as_bytes())?;
+        }
+
+        if let Some(redirect) = self.stderr_redirect() {
+            let mut file = Command::open_redirect(redirect)?;
+            file.write_all(output.stderr.as_bytes())?;
+        } else {
+            std::io::stderr().write_all(output.stderr.as_bytes())?;
+        }
+
+        Ok(Some(PipelineInput::Buffer(vec![])))
+    }
+
     pub fn prepare_redirects(&self) -> anyhow::Result<()> {
         let active_stdout = self.stdout_redirect();
         let active_stderr = self.stderr_redirect();
@@ -67,6 +177,8 @@ impl Command {
         }
         Ok(())
     }
+
+    // redirecting
 
     pub fn stdout_redirect(&self) -> Option<&Redirect> {
         self.redirects.iter().rev().find(|r| {
@@ -97,6 +209,8 @@ impl Command {
                 .open(&redirect.path)?),
         }
     }
+
+    //parsing
 
     fn parse_args(input: &str) -> (Vec<String>, Vec<Redirect>, bool) {
         let mut args: Vec<String> = Vec::new();

@@ -1,7 +1,4 @@
-use std::{
-    io::{Write, pipe},
-    process::Child,
-};
+use std::process::Child;
 
 use rustyline::{Config, Editor, error::ReadlineError, history::FileHistory};
 use strum::IntoEnumIterator;
@@ -57,7 +54,7 @@ impl Shell {
 
                     self.editor.add_history_entry(&line).ok();
 
-                    let mut pipeline = Pipeline::from(line.as_str());
+                    let pipeline = Pipeline::from(line.as_str());
                     if let Err(err) = pipeline.run(self) {
                         eprintln!("{err}");
                     }
