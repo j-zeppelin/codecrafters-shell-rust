@@ -44,7 +44,7 @@ impl JobRunner {
     pub fn add_job(&mut self, job: Job) -> u32 {
         self.refresh_jobs();
 
-        self.current_id = *self.jobs.keys().min().unwrap_or(&0) + 1;
+        self.current_id = *self.jobs.keys().max().unwrap_or(&0) + 1;
         self.jobs.insert(self.current_id, job);
         return self.current_id;
     }
