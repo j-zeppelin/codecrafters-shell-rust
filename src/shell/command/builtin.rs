@@ -50,7 +50,7 @@ impl BuiltIn {
                 output.append_stdout(&args.join(" "));
             }
             BuiltIn::Exit => {
-                history::save_history(shell, None)?;
+                history::save_history(shell, None).ok();
                 process::exit(0);
             }
             BuiltIn::Type => {
