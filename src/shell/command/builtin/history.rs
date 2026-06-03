@@ -7,7 +7,7 @@ use std::{
 use rustyline::history::History;
 
 use crate::shell::{
-    self, Shell,
+    Shell,
     command::builtin::{BuiltIn, BuiltinOutput},
 };
 
@@ -61,7 +61,6 @@ pub fn save_history(shell: &mut Shell, path: Option<PathBuf>) -> anyhow::Result<
 
     contents.push('\n');
 
-    dbg!(&shell.history_location);
     let write_path = match path {
         Some(p) => p,
         None => shell
