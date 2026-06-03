@@ -1,4 +1,4 @@
-use std::process::Child;
+use std::{env, path::PathBuf, process::Child};
 
 use rustyline::{Config, Editor, error::ReadlineError, history::FileHistory};
 use strum::IntoEnumIterator;
@@ -31,6 +31,10 @@ impl Shell {
 
         let mut rl: Editor<ShellCompleter, _> =
             Editor::with_config(config).unwrap_or_else(|e| panic!("could not set up shell: {e}"));
+
+        if let Some(hist_file) = env::var_os("HISTFILE").map(|f| PathBuf::from(f)) {
+            rl.load_history(&hist_file).ok();
+        }
 
         rl.set_helper(Some(ShellCompleter::new(
             BuiltIn::iter().collect(),
