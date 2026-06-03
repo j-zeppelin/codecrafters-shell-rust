@@ -159,7 +159,6 @@ impl BuiltIn {
                         .iter()
                         .rev()
                         .skip_while(|entry| !entry.starts_with("history -a"))
-                        .skip(1) // skip the "history -a" entry itself
                         .collect::<Vec<_>>()
                         .into_iter()
                         .rev()
