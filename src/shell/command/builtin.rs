@@ -150,6 +150,13 @@ impl BuiltIn {
                     return Ok(output);
                 };
 
+                if let Some(path) =
+                    Self::get_flag_values(args, "-a").and_then(|v| v.into_iter().next())
+                {
+                    shell.editor.append_history(&path).ok();
+                    return Ok(output);
+                };
+
                 let history = shell.editor.history();
 
                 let amount = args
