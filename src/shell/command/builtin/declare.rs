@@ -24,7 +24,7 @@ pub fn execute_declare(args: &[String], shell: &mut Shell, output: &mut BuiltinO
     });
 
     for (var, val) in declarations {
-        if is_valid_identifier(&var) {
+        if !is_valid_identifier(&var) {
             output.append_stderr(&format!("declare: `{var}={val}': not a valid identifier"));
         } else {
             shell.set_variable(&var, &val);
