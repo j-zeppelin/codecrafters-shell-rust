@@ -135,13 +135,15 @@ impl BuiltIn {
                 if let Some(path) =
                     Self::get_flag_values(args, "-w").and_then(|v| v.into_iter().next())
                 {
-                    let contents = shell
+                    let mut contents = shell
                         .editor
                         .history()
                         .iter()
                         .cloned()
                         .collect::<Vec<String>>()
                         .join("\n");
+
+                    contents.push_str("\n");
 
                     fs::write(path, contents).ok();
 
