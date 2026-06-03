@@ -23,7 +23,7 @@ pub fn execute_declare(args: &[String], shell: &mut Shell, output: &mut BuiltinO
 
     for (var, val) in declarations {
         if !var.is_empty() && var.chars().next().unwrap().is_ascii_digit() {
-            output.append_stderr(&format!("declare: `{var}={val}`: not a valid identifier"));
+            output.append_stderr(&format!("declare: `{var}={val}': not a valid identifier"));
         } else {
             shell.set_variable(&var, &val);
         }
