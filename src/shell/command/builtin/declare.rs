@@ -16,10 +16,16 @@ pub fn execute_declare(args: &[String], shell: &mut Shell, output: &mut BuiltinO
         return;
     }
 
-    args.iter()
-        .filter_map(|arg| {
-            arg.split_once('=')
-                .map(|(k, v)| (k.to_string(), v.to_string()))
-        })
-        .for_each(|(var, val)| shell.set_variable(&var, &val));
+    let declarations = args.iter().filter_map(|arg| {
+        arg.split_once('=')
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+    });
+
+    for (var, val) in declarations {
+        if !var.is_empty() && var.chars().all(|c| c.is_ascii_digit()) {
+            output.append_stderr(&format!("declare: `{var}={val}`: not a valid identifier"));
+        } else {
+            shell.set_variable(&var, &val);
+        }
+    }
 }
