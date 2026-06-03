@@ -123,7 +123,16 @@ impl BuiltIn {
                     output.append_stdout(&job_runner.job_to_string(job_id));
                 }
             }
-            BuiltIn::History => {}
+            BuiltIn::History => {
+                shell
+                    .editor
+                    .history()
+                    .iter()
+                    .enumerate()
+                    .for_each(|(idx, entry)| {
+                        output.append_stdout(&format!("{:5}  {entry}", idx + 1));
+                    });
+            }
         }
         Ok(output)
     }
