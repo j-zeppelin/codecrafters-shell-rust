@@ -8,7 +8,7 @@ use std::{
 use anyhow::anyhow;
 use strum_macros::{Display, EnumIter, EnumString};
 
-use crate::shell::{Shell, path};
+use crate::shell::{self, Shell, path};
 
 #[derive(Default)]
 pub struct BuiltinOutput {
@@ -124,14 +124,23 @@ impl BuiltIn {
                 }
             }
             BuiltIn::History => {
-                shell
-                    .editor
-                    .history()
-                    .iter()
-                    .enumerate()
-                    .for_each(|(idx, entry)| {
-                        output.append_stdout(&format!("{:5}  {entry}", idx + 1));
-                    });
+                let entries = if let Some(amount) =
+                    args.get(0).map(|a| a.parse::<usize>().unwrap_or_default())
+                {
+                    shell
+                        .editor
+                        .history()
+                        .iter()
+                        .rev()
+                        .take(amount)
+                        .collect::<Vec<_>>()
+                } else {
+                    shell.editor.history().iter().collect()
+                };
+
+                entries.iter().enumerate().for_each(|(idx, entry)| {
+                    output.append_stdout(&format!("{:5}  {entry}", idx + 1));
+                });
             }
         }
         Ok(output)
