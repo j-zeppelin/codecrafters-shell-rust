@@ -1,9 +1,13 @@
 echo strawberry pear mango
 echo raspberry grape
-
 echo raspberry pear
 echo blueberry mango
 history -a ./history.txt 
 history -a ./history.txt 
 echo strawberry banana mango
 history -a ./history.txt 
+echo hello
+echo amogus
+exit
+what the fuck
+amogus

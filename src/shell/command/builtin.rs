@@ -11,6 +11,7 @@ use strum_macros::{Display, EnumIter, EnumString};
 use crate::shell::{Shell, path};
 
 mod complete;
+mod declare;
 pub mod history;
 
 #[derive(Default)]
@@ -40,6 +41,7 @@ pub enum BuiltIn {
     Complete,
     Jobs,
     History,
+    Declare,
 }
 
 impl BuiltIn {
@@ -99,6 +101,9 @@ impl BuiltIn {
             }
             BuiltIn::History => {
                 history::execute_history(args, shell, &mut output)?;
+            }
+            BuiltIn::Declare => {
+                declare::execute_declare(args, shell, &mut output);
             }
         }
         anyhow::Ok(output)

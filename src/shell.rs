@@ -73,9 +73,7 @@ impl Shell {
                     }
                 }
                 Err(ReadlineError::Interrupted | ReadlineError::Eof) => {
-                    if let Err(err) = history::save_history(self, None) {
-                        eprintln!("{err}")
-                    };
+                    history::save_history(self, None).ok();
                     break;
                 }
                 Err(err) => {
