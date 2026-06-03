@@ -160,6 +160,7 @@ impl BuiltIn {
                         .rev()
                         .skip(1)
                         .position(|entry| entry.starts_with("history -a"))
+                        .map(|i| i + 1)
                         .unwrap_or(0);
 
                     let mut contents = shell
