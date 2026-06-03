@@ -1,7 +1,7 @@
 use std::{
     env,
-    fs::{self, File},
-    io::Read,
+    fs::{self, File, OpenOptions},
+    io::{Read, Write},
     path::Path,
     process::{self},
     str::FromStr,
@@ -153,7 +153,26 @@ impl BuiltIn {
                 if let Some(path) =
                     Self::get_flag_values(args, "-a").and_then(|v| v.into_iter().next())
                 {
-                    shell.editor.append_history(&path).ok();
+                    let mut contents = shell
+                        .editor
+                        .history()
+                        .iter()
+                        .rev()
+                        .skip_while(|entry| !entry.starts_with("history -a"))
+                        .skip(1) // skip the "history -a" entry itself
+                        .collect::<Vec<_>>()
+                        .into_iter()
+                        .rev()
+                        .cloned()
+                        .collect::<Vec<String>>()
+                        .join("\n");
+
+                    contents.push_str("\n");
+
+                    if let Ok(mut file) = OpenOptions::new().append(true).create(true).open(&path) {
+                        file.write_all(contents.as_bytes()).ok();
+                    }
+
                     return Ok(output);
                 };
 
