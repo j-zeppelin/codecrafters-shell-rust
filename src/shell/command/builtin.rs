@@ -128,13 +128,14 @@ impl BuiltIn {
                 if let Some(path) =
                     Self::get_flag_values(args, "-r").and_then(|v| v.into_iter().next())
                 {
-                    fs::read_to_string(path)
-                        .unwrap_or_default()
-                        .lines()
-                        .for_each(|line| {
-                            shell.editor.add_history_entry(line).ok();
-                        });
+                    shell.editor.append_history(&path).ok();
+                    return Ok(output);
+                };
 
+                if let Some(path) =
+                    Self::get_flag_values(args, "-w").and_then(|v| v.into_iter().next())
+                {
+                    shell.editor.save_history(&path).ok();
                     return Ok(output);
                 };
 
