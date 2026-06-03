@@ -128,7 +128,7 @@ impl BuiltIn {
                 if let Some(path) =
                     Self::get_flag_values(args, "-r").and_then(|v| v.into_iter().next())
                 {
-                    shell.editor.append_history(&path).ok();
+                    shell.editor.load_history(&path).ok();
                     return Ok(output);
                 };
 
