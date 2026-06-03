@@ -1,6 +1,10 @@
 echo 1
 echo 2
-history -a ./history.txt 
 echo 3
+history -a ./history.txt 
 echo 4
+history -a ./history.txt 
+echo 4
+echo amogus
+clear
 history -a ./history.txt 
