@@ -1,17 +1,17 @@
 use std::{
     env,
-    fs::{self, File, OpenOptions},
-    io::{Read, Write},
     path::Path,
     process::{self},
     str::FromStr,
 };
 
 use anyhow::anyhow;
-use rustyline::history::History;
 use strum_macros::{Display, EnumIter, EnumString};
 
-use crate::shell::{self, Shell, path};
+use crate::shell::{Shell, path};
+
+mod complete;
+pub mod history;
 
 #[derive(Default)]
 pub struct BuiltinOutput {
@@ -86,37 +86,6 @@ impl BuiltIn {
 
                 env::set_current_dir(path)?;
             }
-            BuiltIn::Complete => {
-                if let Some(cmds) = Self::get_flag_values(args, "-C") {
-                    let script = &cmds[0];
-
-                    cmds.iter().skip(1).for_each(|c| {
-                        shell.add_completion(c.clone(), script.clone());
-                    });
-                }
-
-                if let Some(cmds) = Self::get_flag_values(args, "-r") {
-                    for cmd in cmds {
-                        shell.remove_completion(&cmd);
-                    }
-                }
-
-                if let Some(cmds) = Self::get_flag_values(args, "-p") {
-                    for cmd in cmds {
-                        if shell.get_completion(&cmd).is_none() {
-                            output.append_stderr(&format!(
-                                "complete: {cmd}: no completion specification"
-                            ));
-                        } else {
-                            output.append_stdout(&format!(
-                                "complete -C '{}' {}",
-                                shell.get_completion(&cmd).unwrap(),
-                                &cmd
-                            ));
-                        }
-                    }
-                }
-            }
             BuiltIn::Jobs => {
                 let Shell { job_runner, .. } = shell;
 
@@ -124,87 +93,17 @@ impl BuiltIn {
                     output.append_stdout(&job_runner.job_to_string(job_id));
                 }
             }
+            BuiltIn::Complete => {
+                complete::execute_complete(args, shell, &mut output);
+            }
             BuiltIn::History => {
-                if let Some(path) =
-                    Self::get_flag_values(args, "-r").and_then(|v| v.into_iter().next())
-                {
-                    shell.editor.load_history(&path).ok();
-                    return Ok(output);
-                };
-
-                if let Some(path) =
-                    Self::get_flag_values(args, "-w").and_then(|v| v.into_iter().next())
-                {
-                    let mut contents = shell
-                        .editor
-                        .history()
-                        .iter()
-                        .cloned()
-                        .collect::<Vec<String>>()
-                        .join("\n");
-
-                    contents.push_str("\n");
-
-                    fs::write(path, contents).ok();
-
-                    return Ok(output);
-                };
-
-                if let Some(path) =
-                    Self::get_flag_values(args, "-a").and_then(|v| v.into_iter().next())
-                {
-                    let len = shell.editor.history().len();
-                    let start_idx = shell
-                        .editor
-                        .history()
-                        .iter()
-                        .rev()
-                        .skip(1)
-                        .position(|entry| {
-                            entry.starts_with("history -a") || entry.starts_with("history -w")
-                        })
-                        .map(|rev_pos| len - rev_pos - 1)
-                        .unwrap_or(0);
-
-                    let mut contents = shell
-                        .editor
-                        .history()
-                        .iter()
-                        .skip(start_idx)
-                        .cloned()
-                        .collect::<Vec<String>>()
-                        .join("\n");
-
-                    contents.push_str("\n");
-
-                    if let Ok(mut file) = OpenOptions::new().append(true).create(true).open(&path) {
-                        file.write_all(contents.as_bytes()).ok();
-                    }
-
-                    return Ok(output);
-                };
-
-                let history = shell.editor.history();
-
-                let amount = args
-                    .first()
-                    .and_then(|a| a.parse::<usize>().ok())
-                    .unwrap_or(history.len());
-
-                let start = history.len().saturating_sub(amount);
-                history
-                    .iter()
-                    .enumerate()
-                    .skip(start)
-                    .for_each(|(idx, entry)| {
-                        output.append_stdout(&format!("{:5}  {entry}", idx + 1));
-                    });
+                history::execute_history(args, shell, &mut output)?;
             }
         }
         anyhow::Ok(output)
     }
 
-    fn get_flag_values(args: &[String], flag: &str) -> Option<Vec<String>> {
+    pub fn get_flag_values(args: &[String], flag: &str) -> Option<Vec<String>> {
         let start_idx = args.iter().position(|a| a == flag).map(|p| p + 1)?;
         let end_idx = args
             .iter()

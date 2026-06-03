@@ -4,7 +4,10 @@ use rustyline::{Config, Editor, error::ReadlineError, history::FileHistory};
 use strum::IntoEnumIterator;
 
 use crate::shell::{
-    command::{Command, builtin::BuiltIn},
+    command::{
+        Command,
+        builtin::{BuiltIn, history},
+    },
     completion::ShellCompleter,
     job::{Job, JobRunner},
     pipeline::Pipeline,
@@ -18,6 +21,7 @@ mod pipeline;
 
 pub struct Shell {
     pub job_runner: JobRunner,
+    pub history_location: Option<PathBuf>,
     editor: Editor<ShellCompleter, FileHistory>,
 }
 
@@ -32,9 +36,12 @@ impl Shell {
         let mut rl: Editor<ShellCompleter, _> =
             Editor::with_config(config).unwrap_or_else(|e| panic!("could not set up shell: {e}"));
 
-        if let Some(hist_file) = env::var_os("HISTFILE").map(|f| PathBuf::from(f)) {
-            rl.load_history(&hist_file).ok();
-        }
+        let history_location = if let Some(hist_path) = env::var_os("HISTFILE").map(PathBuf::from) {
+            rl.load_history(&hist_path).ok();
+            Some(hist_path)
+        } else {
+            None
+        };
 
         rl.set_helper(Some(ShellCompleter::new(
             BuiltIn::iter().collect(),
@@ -44,6 +51,7 @@ impl Shell {
         Self {
             job_runner: JobRunner::new(),
             editor: rl,
+            history_location,
         }
     }
 
@@ -65,6 +73,7 @@ impl Shell {
                     }
                 }
                 Err(ReadlineError::Interrupted | ReadlineError::Eof) => {
+                    history::save_history(self, None);
                     break;
                 }
                 Err(err) => {
