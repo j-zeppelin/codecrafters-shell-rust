@@ -9,7 +9,7 @@ use anyhow::anyhow;
 use rustyline::history::History;
 use strum_macros::{Display, EnumIter, EnumString};
 
-use crate::shell::{self, Shell, path};
+use crate::shell::{Shell, path};
 
 #[derive(Default)]
 pub struct BuiltinOutput {

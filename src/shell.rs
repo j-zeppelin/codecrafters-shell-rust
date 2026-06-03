@@ -24,6 +24,8 @@ pub struct Shell {
 impl Shell {
     pub fn new() -> Self {
         let config = Config::builder()
+            .history_ignore_dups(false)
+            .unwrap()
             .completion_type(rustyline::CompletionType::List)
             .build();
 
