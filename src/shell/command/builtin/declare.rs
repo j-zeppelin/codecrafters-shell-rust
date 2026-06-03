@@ -33,7 +33,7 @@ pub fn execute_declare(args: &[String], shell: &mut Shell, output: &mut BuiltinO
 }
 
 fn is_valid_identifier(identifier: &str) -> bool {
-    let re = Regex::new(r"^[a-zA-Z_][a-zA-Z0-9]+").expect("invalid regex");
+    let re = Regex::new(r"^[a-zA-Z_][a-zA-Z0-9]+$").expect("invalid regex");
 
     re.is_match(identifier)
 }
