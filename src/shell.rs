@@ -51,7 +51,6 @@ impl Shell {
                     if line.is_empty() {
                         continue;
                     }
-
                     self.editor.add_history_entry(&line).ok();
 
                     let pipeline = Pipeline::from(line.as_str());

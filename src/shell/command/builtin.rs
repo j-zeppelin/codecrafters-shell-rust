@@ -36,6 +36,7 @@ pub enum BuiltIn {
     Cd,
     Complete,
     Jobs,
+    History,
 }
 
 impl BuiltIn {
@@ -122,6 +123,7 @@ impl BuiltIn {
                     output.append_stdout(&job_runner.job_to_string(job_id));
                 }
             }
+            BuiltIn::History => {}
         }
         Ok(output)
     }

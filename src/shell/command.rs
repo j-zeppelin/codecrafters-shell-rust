@@ -16,9 +16,9 @@ mod redirect;
 pub struct Command {
     pub name: String,
     pub args: Vec<String>,
-    pub path: Option<PathBuf>,
     pub built_in: Option<BuiltIn>,
-    pub run_in_background: bool,
+    path: Option<PathBuf>,
+    run_in_background: bool,
     redirects: Vec<Redirect>,
 }
 
@@ -64,17 +64,17 @@ impl Command {
         let mut cmd = std::process::Command::new(&self.name);
         cmd.args(&self.args);
 
-        let mut buffered_input = None;
-        match prev_stdout {
+        let buffered_input = match prev_stdout {
             Some(PipelineInput::ChildStdout(stdout)) => {
                 cmd.stdin(Stdio::from(stdout));
+                None
             }
             Some(PipelineInput::Buffer(buf)) => {
                 cmd.stdin(Stdio::piped());
-                buffered_input = Some(buf);
+                Some(buf)
             }
-            None => {}
-        }
+            None => None,
+        };
 
         if let Some(redirect) = self.stdout_redirect() {
             let file = Command::open_redirect(redirect)?;
@@ -151,6 +151,8 @@ impl Command {
         Ok(Some(PipelineInput::Buffer(vec![])))
     }
 
+    // redirecting
+
     pub fn prepare_redirects(&self) -> anyhow::Result<()> {
         let active_stdout = self.stdout_redirect();
         let active_stderr = self.stderr_redirect();
@@ -177,8 +179,6 @@ impl Command {
         }
         Ok(())
     }
-
-    // redirecting
 
     pub fn stdout_redirect(&self) -> Option<&Redirect> {
         self.redirects.iter().rev().find(|r| {
