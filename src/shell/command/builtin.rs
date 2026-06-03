@@ -6,6 +6,7 @@ use std::{
 };
 
 use anyhow::anyhow;
+use rustyline::history::History;
 use strum_macros::{Display, EnumIter, EnumString};
 
 use crate::shell::{self, Shell, path};
@@ -124,23 +125,21 @@ impl BuiltIn {
                 }
             }
             BuiltIn::History => {
-                let entries = if let Some(amount) =
-                    args.get(0).map(|a| a.parse::<usize>().unwrap_or_default())
-                {
-                    shell
-                        .editor
-                        .history()
-                        .iter()
-                        .rev()
-                        .take(amount)
-                        .collect::<Vec<_>>()
-                } else {
-                    shell.editor.history().iter().collect()
-                };
+                let history = shell.editor.history();
 
-                entries.iter().enumerate().for_each(|(idx, entry)| {
-                    output.append_stdout(&format!("{:5}  {entry}", idx + 1));
-                });
+                let amount = args
+                    .first()
+                    .and_then(|a| a.parse::<usize>().ok())
+                    .unwrap_or(history.len());
+
+                let start = history.len().saturating_sub(amount);
+                history
+                    .iter()
+                    .enumerate()
+                    .skip(start)
+                    .for_each(|(idx, entry)| {
+                        output.append_stdout(&format!("{:5}  {entry}", idx + 1));
+                    });
             }
         }
         Ok(output)
