@@ -22,7 +22,7 @@ pub fn execute_history(
     }
 
     if let Some(path) = BuiltIn::get_flag_values(args, "-w").and_then(|v| v.into_iter().next()) {
-        save_history(shell, &PathBuf::from(path))?;
+        save_history(shell, Some(path.into()))?;
         return Ok(());
     }
 
