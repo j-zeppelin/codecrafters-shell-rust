@@ -1,4 +1,4 @@
-use std::{env, path::PathBuf, process::Child};
+use std::{collections::HashMap, env, path::PathBuf, process::Child};
 
 use rustyline::{Config, Editor, error::ReadlineError, history::FileHistory};
 use strum::IntoEnumIterator;
@@ -22,6 +22,7 @@ mod pipeline;
 pub struct Shell {
     pub job_runner: JobRunner,
     pub history_location: Option<PathBuf>,
+    pub variables: HashMap<String, String>,
     editor: Editor<ShellCompleter, FileHistory>,
 }
 
@@ -50,6 +51,7 @@ impl Shell {
 
         Self {
             job_runner: JobRunner::new(),
+            variables: HashMap::new(),
             editor: rl,
             history_location,
         }
@@ -124,5 +126,10 @@ impl Shell {
             .custom_completions
             .get(command)
             .cloned()
+    }
+
+    // variables
+    pub fn get_variable(&self, var: &str) -> Option<String> {
+        self.variables.get(var).cloned()
     }
 }
