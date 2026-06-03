@@ -1,5 +1,7 @@
 use std::{
     env,
+    fs::{self, File},
+    io::Read,
     path::Path,
     process::{self},
     str::FromStr,
@@ -9,7 +11,7 @@ use anyhow::anyhow;
 use rustyline::history::History;
 use strum_macros::{Display, EnumIter, EnumString};
 
-use crate::shell::{Shell, path};
+use crate::shell::{self, Shell, path};
 
 #[derive(Default)]
 pub struct BuiltinOutput {
@@ -42,8 +44,6 @@ pub enum BuiltIn {
 
 impl BuiltIn {
     pub fn run(&self, args: &[String], shell: &mut Shell) -> anyhow::Result<BuiltinOutput> {
-        use anyhow::Ok;
-
         let mut output = BuiltinOutput::default();
         match self {
             BuiltIn::Echo => {
@@ -125,6 +125,19 @@ impl BuiltIn {
                 }
             }
             BuiltIn::History => {
+                if let Some(path) =
+                    Self::get_flag_values(args, "-r").and_then(|v| v.into_iter().next())
+                {
+                    fs::read_to_string(path)
+                        .unwrap_or_default()
+                        .lines()
+                        .for_each(|line| {
+                            shell.editor.add_history_entry(line).ok();
+                        });
+
+                    return Ok(output);
+                };
+
                 let history = shell.editor.history();
 
                 let amount = args
@@ -142,7 +155,7 @@ impl BuiltIn {
                     });
             }
         }
-        Ok(output)
+        anyhow::Ok(output)
     }
 
     fn get_flag_values(args: &[String], flag: &str) -> Option<Vec<String>> {
