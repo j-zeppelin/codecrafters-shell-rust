@@ -132,4 +132,8 @@ impl Shell {
     pub fn get_variable(&self, var: &str) -> Option<String> {
         self.variables.get(var).cloned()
     }
+
+    pub fn set_variable(&mut self, var: &str, val: &str) {
+        self.variables.insert(var.to_string(), val.to_string());
+    }
 }
