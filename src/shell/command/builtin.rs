@@ -165,16 +165,6 @@ impl BuiltIn {
                         .map(|i| i + 1)
                         .unwrap_or(0);
 
-                    dbg!(
-                        shell
-                            .editor
-                            .history()
-                            .iter()
-                            .map(|e| e.to_string())
-                            .collect::<Vec<_>>()
-                    );
-                    dbg!(start_idx);
-
                     let mut contents = shell
                         .editor
                         .history()
