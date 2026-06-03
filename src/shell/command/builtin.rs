@@ -153,15 +153,20 @@ impl BuiltIn {
                 if let Some(path) =
                     Self::get_flag_values(args, "-a").and_then(|v| v.into_iter().next())
                 {
-                    let mut contents = shell
+                    let start_idx = shell
                         .editor
                         .history()
                         .iter()
                         .rev()
-                        .skip_while(|entry| !entry.starts_with("history -a"))
-                        .collect::<Vec<_>>()
-                        .into_iter()
-                        .rev()
+                        .skip(1)
+                        .position(|entry| entry.starts_with("history -a"))
+                        .unwrap_or(0);
+
+                    let mut contents = shell
+                        .editor
+                        .history()
+                        .iter()
+                        .skip(start_idx)
                         .cloned()
                         .collect::<Vec<String>>()
                         .join("\n");
