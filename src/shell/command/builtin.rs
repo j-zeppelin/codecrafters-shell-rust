@@ -135,7 +135,16 @@ impl BuiltIn {
                 if let Some(path) =
                     Self::get_flag_values(args, "-w").and_then(|v| v.into_iter().next())
                 {
-                    shell.editor.save_history(&path).ok();
+                    let contents = shell
+                        .editor
+                        .history()
+                        .iter()
+                        .cloned()
+                        .collect::<Vec<String>>()
+                        .join("\n");
+
+                    fs::write(path, contents).ok();
+
                     return Ok(output);
                 };
 
