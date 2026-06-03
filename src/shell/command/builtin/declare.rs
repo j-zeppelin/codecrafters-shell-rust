@@ -1,3 +1,5 @@
+use regex::Regex;
+
 use crate::shell::{
     Shell,
     command::builtin::{BuiltIn, BuiltinOutput},
@@ -22,10 +24,16 @@ pub fn execute_declare(args: &[String], shell: &mut Shell, output: &mut BuiltinO
     });
 
     for (var, val) in declarations {
-        if !var.is_empty() && var.chars().next().unwrap().is_ascii_digit() {
+        if is_valid_identifier(&var) {
             output.append_stderr(&format!("declare: `{var}={val}': not a valid identifier"));
         } else {
             shell.set_variable(&var, &val);
         }
     }
+}
+
+fn is_valid_identifier(identifier: &str) -> bool {
+    let re = Regex::new(r"^[a-zA-Z_][a-zA-Z0-9]+").expect("invalid regex");
+
+    re.is_match(identifier)
 }
