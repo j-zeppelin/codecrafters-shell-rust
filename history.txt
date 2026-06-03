@@ -1,10 +1,9 @@
-echo 1
-echo 2
-echo 3
+echo strawberry pear mango
+echo raspberry grape
+
+echo raspberry pear
+echo blueberry mango
 history -a ./history.txt 
-echo 4
 history -a ./history.txt 
-echo 4
-echo amogus
-clear
+echo strawberry banana mango
 history -a ./history.txt 

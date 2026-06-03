@@ -153,6 +153,7 @@ impl BuiltIn {
                 if let Some(path) =
                     Self::get_flag_values(args, "-a").and_then(|v| v.into_iter().next())
                 {
+                    let len = shell.editor.history().len();
                     let start_idx = shell
                         .editor
                         .history()
@@ -162,7 +163,7 @@ impl BuiltIn {
                         .position(|entry| {
                             entry.starts_with("history -a") || entry.starts_with("history -w")
                         })
-                        .map(|i| i + 1)
+                        .map(|rev_pos| len - rev_pos - 1)
                         .unwrap_or(0);
 
                     let mut contents = shell
