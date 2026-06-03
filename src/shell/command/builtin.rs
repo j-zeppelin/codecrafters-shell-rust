@@ -159,7 +159,9 @@ impl BuiltIn {
                         .iter()
                         .rev()
                         .skip(1)
-                        .position(|entry| entry.starts_with("history -a"))
+                        .position(|entry| {
+                            entry.starts_with("history -a") || entry.starts_with("history -w")
+                        })
                         .map(|i| i + 1)
                         .unwrap_or(0);
 

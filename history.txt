@@ -1,12 +1,6 @@
-echo raspberry grape
-echo grape banana
-echo mango pear
-echo blueberry mango orange
-echo raspberry pear
-echo raspberry apple orange
+echo 1
+echo 2
 history -a ./history.txt 
-history -a ./history.txt 
-echo test 1
-echo test 2
-history
+echo 3
+echo 4
 history -a ./history.txt 
