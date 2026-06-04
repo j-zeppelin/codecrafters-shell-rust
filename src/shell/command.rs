@@ -47,7 +47,7 @@ impl Command {
     // execution
 
     pub fn run_external(
-        &self,
+        &mut self,
         shell: &mut Shell,
         prev_stdout: Option<PipelineInput>,
         is_last: bool,
@@ -59,6 +59,7 @@ impl Command {
             return Err(anyhow::anyhow!("{}: command not found", self.name));
         }
 
+        self.expand_vars(shell);
         self.prepare_redirects()?;
 
         let mut cmd = std::process::Command::new(&self.name);
@@ -121,11 +122,13 @@ impl Command {
     }
 
     pub fn run_builtin(
-        &self,
+        &mut self,
         shell: &mut Shell,
         is_last: bool,
     ) -> anyhow::Result<Option<PipelineInput>> {
         assert!(self.built_in.is_some());
+
+        self.expand_vars(shell);
         self.prepare_redirects()?;
 
         let output = self.built_in.as_ref().unwrap().run(&self.args, shell)?;
@@ -208,6 +211,20 @@ impl Command {
                 .append(true)
                 .open(&redirect.path)?),
         }
+    }
+
+    fn expand_vars(&mut self, shell: &mut Shell) {
+        self.args = self
+            .args
+            .iter()
+            .map(|a| {
+                if a.starts_with('$') {
+                    shell.get_variable(&a[1..]).unwrap_or_default()
+                } else {
+                    a.clone()
+                }
+            })
+            .collect();
     }
 
     //parsing

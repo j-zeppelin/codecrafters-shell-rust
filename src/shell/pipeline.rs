@@ -27,7 +27,7 @@ impl Pipeline {
         let mut prev_stdout: Option<PipelineInput> = None;
         let mut iter = self.commands.into_iter().peekable();
         let mut children: Vec<Child> = Vec::new();
-        while let Some(cmd) = iter.next() {
+        while let Some(mut cmd) = iter.next() {
             let is_last = iter.peek().is_none();
 
             prev_stdout = if cmd.built_in.is_some() {
