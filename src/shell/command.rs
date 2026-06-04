@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::mem;
@@ -22,10 +23,10 @@ pub struct Command {
     redirects: Vec<Redirect>,
 }
 
-impl From<&str> for Command {
-    fn from(line: &str) -> Self {
+impl Command {
+    pub fn parse(line: &str, shell: &Shell) -> Self {
         assert!(!line.is_empty());
-        let (parts, redirects, run_in_background) = Self::parse_args(line);
+        let (parts, redirects, run_in_background) = Self::parse_args(line, &shell.variables);
 
         let name = &parts[0];
         let built_in = BuiltIn::try_from(name.as_str()).ok();
@@ -41,13 +42,10 @@ impl From<&str> for Command {
             built_in,
         }
     }
-}
-
-impl Command {
     // execution
 
     pub fn run_external(
-        &mut self,
+        &self,
         shell: &mut Shell,
         prev_stdout: Option<PipelineInput>,
         is_last: bool,
@@ -59,7 +57,6 @@ impl Command {
             return Err(anyhow::anyhow!("{}: command not found", self.name));
         }
 
-        self.expand_vars(shell);
         self.prepare_redirects()?;
 
         let mut cmd = std::process::Command::new(&self.name);
@@ -122,13 +119,11 @@ impl Command {
     }
 
     pub fn run_builtin(
-        &mut self,
+        &self,
         shell: &mut Shell,
         is_last: bool,
     ) -> anyhow::Result<Option<PipelineInput>> {
         assert!(self.built_in.is_some());
-
-        self.expand_vars(shell);
         self.prepare_redirects()?;
 
         let output = self.built_in.as_ref().unwrap().run(&self.args, shell)?;
@@ -213,23 +208,12 @@ impl Command {
         }
     }
 
-    fn expand_vars(&mut self, shell: &mut Shell) {
-        self.args = self
-            .args
-            .iter()
-            .map(|a| {
-                if a.starts_with('$') {
-                    shell.get_variable(&a[1..]).unwrap_or_default()
-                } else {
-                    a.clone()
-                }
-            })
-            .collect();
-    }
-
     //parsing
 
-    fn parse_args(input: &str) -> (Vec<String>, Vec<Redirect>, bool) {
+    fn parse_args(
+        input: &str,
+        variables: &HashMap<String, String>,
+    ) -> (Vec<String>, Vec<Redirect>, bool) {
         let mut args: Vec<String> = Vec::new();
         let mut current_arg = String::new();
         let mut inside_single_quote = false;
@@ -238,6 +222,8 @@ impl Command {
         let mut redirects: Vec<Redirect> = vec![];
         let mut redirect_next: Option<RedirectKind> = None;
         let mut run_in_background = false;
+        let mut current_var = String::new();
+        let mut is_variable = false;
 
         for c in input.chars() {
             if escape_next {
@@ -261,7 +247,19 @@ impl Command {
                 continue;
             }
 
+            if c == '$' || c.is_whitespace() {
+                if !is_variable {
+                    is_variable = true;
+                    continue;
+                } else {
+                    let val = variables.get(&current_var).cloned().unwrap_or_default();
+                    current_arg.push_str(&val);
+                    current_var.clear();
+                }
+            }
+
             if c.is_whitespace() && !inside_single_quote && !inside_double_quote {
+                is_variable = false;
                 if !current_arg.is_empty() {
                     if let Ok(target) = RedirectKind::try_from(current_arg.as_str()) {
                         redirect_next = Some(target);
@@ -278,7 +276,11 @@ impl Command {
                 continue;
             }
 
-            current_arg.push(c);
+            if is_variable {
+                current_var.push(c);
+            } else {
+                current_arg.push(c);
+            }
         }
 
         if !current_arg.is_empty() {
