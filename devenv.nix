@@ -9,13 +9,14 @@
   env.GREET = "devenv";
 
   # https://devenv.sh/packages/
-  packages = [pkgs.git pkgs.codecrafters-cli];
+  packages = [pkgs.git pkgs.codecrafters-cli pkgs.gdbgui];
 
   # https://devenv.sh/languages/
   languages.rust = {
     enable = true;
     channel = "beta";
     version = "2026-05-02";
+    components = ["rustc" "cargo" "clippy" "rustfmt" "rust-analyzer"];
   };
 
   # https://devenv.sh/processes/

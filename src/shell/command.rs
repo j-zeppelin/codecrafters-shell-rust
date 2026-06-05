@@ -222,8 +222,6 @@ impl Command {
         let mut redirects: Vec<Redirect> = vec![];
         let mut redirect_next: Option<RedirectKind> = None;
         let mut run_in_background = false;
-        let mut current_var = String::new();
-        let mut is_variable = false;
 
         for c in input.chars() {
             if escape_next {
@@ -247,19 +245,7 @@ impl Command {
                 continue;
             }
 
-            if c == '$' || c.is_whitespace() {
-                if !is_variable {
-                    is_variable = true;
-                    continue;
-                } else {
-                    let val = variables.get(&current_var).cloned().unwrap_or_default();
-                    current_arg.push_str(&val);
-                    current_var.clear();
-                }
-            }
-
-            if c.is_whitespace() && !inside_single_quote && !inside_double_quote {
-                is_variable = false;
+            if (c.is_whitespace() && !inside_single_quote && !inside_double_quote) {
                 if !current_arg.is_empty() {
                     if let Ok(target) = RedirectKind::try_from(current_arg.as_str()) {
                         redirect_next = Some(target);
@@ -267,35 +253,70 @@ impl Command {
                     } else if let Some(target) = redirect_next.take() {
                         redirects.push(Redirect::new(
                             target,
-                            PathBuf::from(mem::take(&mut current_arg)),
+                            PathBuf::from(Self::expand_variables(
+                                &mem::take(&mut current_arg),
+                                variables,
+                            )),
                         ));
                     } else {
-                        args.push(mem::take(&mut current_arg));
+                        args.push(Self::expand_variables(
+                            &mem::take(&mut current_arg),
+                            variables,
+                        ));
                     }
                 }
                 continue;
             }
 
-            if is_variable {
-                current_var.push(c);
-            } else {
-                current_arg.push(c);
-            }
+            current_arg.push(c);
         }
 
         if !current_arg.is_empty() {
             if let Some(target) = redirect_next.take() {
                 redirects.push(Redirect::new(
                     target,
-                    PathBuf::from(mem::take(&mut current_arg)),
+                    PathBuf::from(Self::expand_variables(
+                        &mem::take(&mut current_arg),
+                        variables,
+                    )),
                 ));
             } else if current_arg == "&" {
                 run_in_background = true;
             } else {
-                args.push(current_arg);
+                args.push(Self::expand_variables(&current_arg, variables));
             }
         }
 
         (args, redirects, run_in_background)
+    }
+
+    fn expand_variables(token: &str, variables: &HashMap<String, String>) -> String {
+        let mut result = String::new();
+        let mut chars = token.chars().peekable();
+
+        while let Some(c) = chars.next() {
+            if c == '$' {
+                let mut var_name = String::new();
+                while let Some(&next) = chars.peek() {
+                    if next.is_alphanumeric() || next == '_' {
+                        chars.next();
+                        var_name.push(next);
+                    } else {
+                        break;
+                    }
+                }
+
+                let val = variables
+                    .get(&var_name)
+                    .cloned()
+                    .or_else(|| std::env::var(&var_name).ok())
+                    .unwrap_or_default();
+
+                result.push_str(&val);
+            } else {
+                result.push(c);
+            }
+        }
+        result
     }
 }
