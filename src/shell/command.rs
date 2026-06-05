@@ -247,23 +247,14 @@ impl Command {
 
             if c.is_whitespace() && !inside_single_quote && !inside_double_quote {
                 if !current_arg.is_empty() {
-                    if let Ok(target) = RedirectKind::try_from(current_arg.as_str()) {
-                        redirect_next = Some(target);
-                        current_arg.clear();
-                    } else if let Some(target) = redirect_next.take() {
-                        redirects.push(Redirect::new(
-                            target,
-                            PathBuf::from(Self::expand_variables(
-                                &mem::take(&mut current_arg),
-                                variables,
-                            )),
-                        ));
-                    } else {
-                        args.push(Self::expand_variables(
-                            &mem::take(&mut current_arg),
-                            variables,
-                        ));
-                    }
+                    Self::flush_arg(
+                        &mut current_arg,
+                        &mut redirect_next,
+                        &mut redirects,
+                        &mut args,
+                        &mut run_in_background,
+                        variables,
+                    );
                 }
                 continue;
             }
@@ -272,25 +263,47 @@ impl Command {
         }
 
         if !current_arg.is_empty() {
-            if let Some(target) = redirect_next.take() {
-                redirects.push(Redirect::new(
-                    target,
-                    PathBuf::from(Self::expand_variables(
-                        &mem::take(&mut current_arg),
-                        variables,
-                    )),
-                ));
-            } else if current_arg == "&" {
-                run_in_background = true;
-            } else {
-                args.push(Self::expand_variables(&current_arg, variables));
-            }
+            Self::flush_arg(
+                &mut current_arg,
+                &mut redirect_next,
+                &mut redirects,
+                &mut args,
+                &mut run_in_background,
+                variables,
+            );
         }
 
         (args, redirects, run_in_background)
     }
 
-    fn expand_variables(token: &str, variables: &HashMap<String, String>) -> String {
+    fn flush_arg(
+        current_arg: &mut String,
+        redirect_next: &mut Option<RedirectKind>,
+        redirects: &mut Vec<Redirect>,
+        args: &mut Vec<String>,
+        run_in_background: &mut bool,
+        variables: &HashMap<String, String>,
+    ) {
+        match (redirect_next.take(), current_arg.as_str()) {
+            (_, "&") => *run_in_background = true,
+            (Some(target), _) => {
+                if let Some(arg) = Self::expand_variables(&mem::take(current_arg), variables) {
+                    redirects.push(Redirect::new(target, PathBuf::from(arg)));
+                }
+            }
+            (None, _) => {
+                if let Ok(target) = RedirectKind::try_from(current_arg.as_str()) {
+                    *redirect_next = Some(target);
+                    current_arg.clear();
+                } else if let Some(arg) = Self::expand_variables(&mem::take(current_arg), variables)
+                {
+                    args.push(arg);
+                }
+            }
+        }
+    }
+
+    fn expand_variables(token: &str, variables: &HashMap<String, String>) -> Option<String> {
         let mut result = String::new();
         let mut chars = token.chars().peekable();
 
@@ -328,6 +341,11 @@ impl Command {
                 result.push(c);
             }
         }
-        result
+
+        if result.is_empty() {
+            None
+        } else {
+            Some(result)
+        }
     }
 }
