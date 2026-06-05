@@ -69,7 +69,7 @@ impl Shell {
                     }
                     self.editor.add_history_entry(&line).ok();
 
-                    let pipeline = Pipeline::parse(line.as_str(), &self);
+                    let pipeline = Pipeline::parse(line.as_str(), self);
                     if let Err(err) = pipeline.run(self) {
                         eprintln!("{err}");
                     }

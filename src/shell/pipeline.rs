@@ -14,7 +14,7 @@ pub struct Pipeline {
 impl Pipeline {
     pub fn parse(line: &str, shell: &Shell) -> Self {
         let parts: Vec<&str> = line.split('|').collect();
-        let commands: Vec<_> = parts.iter().map(|p| Command::parse(*p, shell)).collect();
+        let commands: Vec<_> = parts.iter().map(|p| Command::parse(p, shell)).collect();
 
         Self { commands }
     }

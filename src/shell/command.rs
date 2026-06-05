@@ -245,7 +245,7 @@ impl Command {
                 continue;
             }
 
-            if (c.is_whitespace() && !inside_single_quote && !inside_double_quote) {
+            if c.is_whitespace() && !inside_single_quote && !inside_double_quote {
                 if !current_arg.is_empty() {
                     if let Ok(target) = RedirectKind::try_from(current_arg.as_str()) {
                         redirect_next = Some(target);
@@ -296,8 +296,19 @@ impl Command {
 
         while let Some(c) = chars.next() {
             if c == '$' {
+                let use_braces = chars.peek() == Some(&'{');
+
+                if use_braces {
+                    chars.next();
+                }
+
                 let mut var_name = String::new();
                 while let Some(&next) = chars.peek() {
+                    if use_braces && next == '}' {
+                        chars.next();
+                        break;
+                    }
+
                     if next.is_alphanumeric() || next == '_' {
                         chars.next();
                         var_name.push(next);
